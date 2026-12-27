@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>مشكاة الكتاب المقدس — قارئ دراسي ومقارن</title>
+  <title>مشكاة الكتاب المقدس v3 — نصوص أصلية، مقارنة، وتفاسير كالفينية وإنجيلية</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans+Hebrew:wght@400;600;700&family=Noto+Serif+Greek:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -15,8 +15,8 @@
       <div class="brand">
         <div class="brand-mark">✦</div>
         <div class="brand-text">
-          <span class="brand-title">مشكاة الكتاب المقدس</span>
-          <span class="brand-sub">فان دايك مشكّل • مقارنة • أصول وتفاسير</span>
+          <span class="brand-title">مشكاة الكتاب المقدس v3</span>
+          <span class="brand-sub">عربي • عبري (OT) • يوناني (LXX + NT) • إنجليزي • تفاسير</span>
         </div>
       </div>
 
@@ -60,7 +60,8 @@
         <button type="button" id="openMapBtn" class="pill-btn">🗺️ الأطلس الكتابي</button>
       </div>
       <div class="subbar-actions">
-        <span id="statusBadge" class="status-badge">AR • فان دايك</span>
+        <span id="proxyBadge" class="status-badge" title="إعداد الأداة الوسيطة للربط">🌐 اتصال مباشر + وسيط</span>
+        <button type="button" id="proxyConfigBtn" class="pill-btn">⚙️ وسيط الربط</button>
         <button type="button" id="presentationBtn" class="cta-btn">🖥️ عرض تقديمي</button>
       </div>
     </nav>
@@ -101,14 +102,31 @@
         </div>
         <div id="commentaryToolbar" class="commentary-toolbar hidden">
           <div class="seg-group" role="tablist" aria-label="لغة التفسير">
-            <button type="button" class="seg-btn active" data-comm-lang="ar">عربي</button>
-            <button type="button" class="seg-btn" data-comm-lang="en">English</button>
+            <button type="button" class="seg-btn active" data-comm-lang="ar">عربي إنجيلي</button>
+            <button type="button" class="seg-btn" data-comm-lang="en">دراسي / كالفيني (EN)</button>
           </div>
           <select id="commentarySourceSelect" aria-label="اختيار التفسير"></select>
         </div>
         <div id="sidePanelContent" class="drawer-body"></div>
       </aside>
     </main>
+  </div>
+
+  <div id="proxyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="proxyModalTitle">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-head">
+        <h3 id="proxyModalTitle">⚙️ إعداد الأداة الوسيطة (Proxy)</h3>
+        <button type="button" id="closeProxyBtn" class="close-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <p class="source-note" style="margin-bottom: 10px;">
+        يستخدم القارئ سلسلة وسطاء تلقائية (AllOrigins / CorsProxy / CodeTabs) عند تعذر الاتصال المباشر. يمكنك أيضاً إدخال رابط Cloudflare Worker خاص بك:
+      </p>
+      <input type="url" id="customProxyInput" placeholder="https://your-worker.workers.dev/?url=" style="width:100%; height:38px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); margin-bottom:12px;" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" id="clearProxyBtn" class="pill-btn">إعادة الضبط</button>
+        <button type="button" id="saveProxyBtn" class="cta-btn">حفظ وإعادة التحميل</button>
+      </div>
+    </div>
   </div>
 
   <div id="mapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mapModalTitle">
@@ -133,9 +151,7 @@
       <span id="presSlideCounter" class="pres-counter">1 / 1</span>
       <button type="button" id="exitPresentationBtn" class="btn-pres btn-danger">خروج (ESC)</button>
     </div>
-
     <div id="presSlideContent" class="pres-slide-content"></div>
-
     <div class="pres-nav-bar">
       <button type="button" id="presPrevBtn" class="btn-pres-nav">◀ السابق</button>
       <span class="pres-hint">الأسهم أو المسافة للتنقل • ESC للخروج</span>

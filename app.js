@@ -1,6 +1,6 @@
 const state = {
   transA: 'ar_svd',
-  transB: 'el_greek',
+  transB: 'el_lxx_nt',
   book: 1,
   chapter: 1,
   isParallel: false,
@@ -17,71 +17,41 @@ const state = {
   commentaryCache: {},
   lexiconCache: {},
   commentaryLang: 'ar',
-  commentarySource: 'ar_svd_notes'
+  commentarySource: 'ar_svd_notes',
+  customProxy: localStorage.getItem('mishkat_custom_proxy') || ''
 };
 
+const PROXY_TEMPLATES = [
+  function(u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
+  function(u) { return 'https://corsproxy.io/?' + encodeURIComponent(u); },
+  function(u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
+];
+
 const TRANSLATIONS = [
-  {
-    id: 'ar_svd',
-    short: 'AR',
-    badgeClass: 'lang-ar',
-    name: 'العربية — فان دايك (مشكّل)',
-    lang: 'ar',
-    dir: 'rtl',
-    scope: 'all',
-    thiagoFile: 'ar_svd.json',
-    helloaoId: 'ara_svd',
-    bollsCode: 'SVD'
-  },
-  {
-    id: 'el_greek',
-    short: 'GR',
-    badgeClass: 'lang-gr',
-    name: 'اليونانية — العهد الجديد (Greek NT)',
-    lang: 'el',
-    dir: 'ltr',
-    scope: 'nt',
-    thiagoFile: 'el_greek.json',
-    bollsCode: 'TR'
-  },
-  {
-    id: 'he_wlc',
-    short: 'HE',
-    badgeClass: 'lang-he',
-    name: 'العبرية — النص الماسوري (WLC)',
-    lang: 'he',
-    dir: 'rtl',
-    scope: 'ot',
-    bollsCode: 'WLC'
-  },
-  {
-    id: 'en_kjv',
-    short: 'EN',
-    badgeClass: 'lang-en',
-    name: 'English — King James Version (KJV)',
-    lang: 'en',
-    dir: 'ltr',
-    scope: 'all',
-    thiagoFile: 'en_kjv.json',
-    bollsCode: 'KJV'
-  },
-  {
-    id: 'en_bbe',
-    short: 'BBE',
-    badgeClass: 'lang-en',
-    name: 'English — Bible in Basic English (BBE)',
-    lang: 'en',
-    dir: 'ltr',
-    scope: 'all',
-    thiagoFile: 'en_bbe.json'
-  }
+  // العربية
+  { id: 'ar_svd', short: 'AR', badgeClass: 'lang-ar', name: 'العربية — فان دايك (مشكّل)', lang: 'ar', dir: 'rtl', scope: 'all', thiagoFile: 'ar_svd.json', helloaoId: 'ara_svd', bollsCode: 'SVD' },
+
+  // العبرية للعهد القديم
+  { id: 'he_wlc', short: 'HE', badgeClass: 'lang-he', name: 'العبرية — النص الماسوري (WLC / OT)', lang: 'he', dir: 'rtl', scope: 'ot', bollsCode: 'WLC', githubJson: 'https://raw.githubusercontent.com/openscriptures/morphhb/master/wlc/' },
+
+  // اليونانية للعهد القديم (السبعينية LXX) والعهد الجديد (NT)
+  { id: 'el_lxx_ot', short: 'LXX', badgeClass: 'lang-gr', name: 'اليونانية — السبعينية للعهد القديم (LXX / OT)', lang: 'el', dir: 'ltr', scope: 'ot', bollsCode: 'LXX', githubLxx: 'https://raw.githubusercontent.com/eliranwong/LXX-Rahlfs/master/json/' },
+  { id: 'el_lxx_nt', short: 'GR', badgeClass: 'lang-gr', name: 'اليونانية — العهد الجديد (Greek NT)', lang: 'el', dir: 'ltr', scope: 'nt', thiagoFile: 'el_greek.json', bollsCode: 'TR' },
+
+  // الإنجليزية من مصادر مفتوحة
+  { id: 'en_kjv', short: 'KJV', badgeClass: 'lang-en', name: 'English — King James Version (KJV)', lang: 'en', dir: 'ltr', scope: 'all', thiagoFile: 'en_kjv.json', helloaoId: 'eng_kjv', bollsCode: 'KJV' },
+  { id: 'en_asv', short: 'ASV', badgeClass: 'lang-en', name: 'English — American Standard (ASV)', lang: 'en', dir: 'ltr', scope: 'all', thiagoFile: 'en_asv.json', helloaoId: 'eng_asv', bollsCode: 'ASV' },
+  { id: 'en_web', short: 'WEB', badgeClass: 'lang-en', name: 'English — World English Bible (WEB)', lang: 'en', dir: 'ltr', scope: 'all', helloaoId: 'eng_web', bollsCode: 'WEB' },
+  { id: 'en_bbe', short: 'BBE', badgeClass: 'lang-en', name: 'English — Bible in Basic English (BBE)', lang: 'en', dir: 'ltr', scope: 'all', thiagoFile: 'en_bbe.json' }
 ];
 
 const COMMENTARY_SOURCES = [
-  { id: 'ar_svd_notes', lang: 'ar', label: 'شروحات عربية مدمجة (فان دايك / سياق)' },
-  { id: 'ar_custom_json', lang: 'ar', label: 'مكتبة عربية خارجية (commentaries/ar.json)' },
-  { id: 'matthew-henry', lang: 'en', label: 'Matthew Henry Commentary (EN)' },
-  { id: 'jfb', lang: 'en', label: 'Jamieson-Fausset-Brown (EN)' }
+  { id: 'ar_svd_notes', lang: 'ar', label: 'شروحات عربية مدمجة (فان دايك / سياق إنجيلي)' },
+  { id: 'ar_custom_json', lang: 'ar', label: 'مكتبة عربية إنجيلية محلية (commentaries/ar.json)' },
+  { id: 'ar_open_index', lang: 'ar', label: 'فهرس تفاسير عربية مفتوحة (GitHub / Archive)' },
+  { id: 'matthew-henry', lang: 'en', label: 'Matthew Henry Study Commentary (EN)' },
+  { id: 'jfb', lang: 'en', label: 'Jamieson-Fausset-Brown Study Bible (EN)' },
+  { id: 'calvin-archive', lang: 'en', label: 'John Calvin Commentaries — Reformed / Calvinist (EN)' }
 ];
 
 const BOOKS = [
@@ -153,28 +123,10 @@ const BOOKS = [
   { id: 66, ar: "الرؤيا", en: "Revelation", code: "REV", chapters: 22 }
 ];
 
-const BIBLICAL_LOCATIONS = [
-  { nameAr: "أورشليم (القدس)", nameEn: "Jerusalem", lat: 31.7767, lng: 35.2345, keywords: ["أورشليم", "القدس", "صهيون", "Jerusalem", "Zion"] },
-  { nameAr: "بيت لحم", nameEn: "Bethlehem", lat: 31.7054, lng: 35.2024, keywords: ["بيت لحم", "Bethlehem"] },
-  { nameAr: "الناصرة", nameEn: "Nazareth", lat: 32.7019, lng: 35.3035, keywords: ["الناصرة", "ناصري", "Nazareth"] },
-  { nameAr: "بحر الجليل (طبريا)", nameEn: "Sea of Galilee", lat: 32.8231, lng: 35.5831, keywords: ["الجليل", "كفرناحوم", "طبريا", "Galilee", "Capernaum"] },
-  { nameAr: "نهر الأردن", nameEn: "Jordan River", lat: 31.8372, lng: 35.5467, keywords: ["الأردن", "Jordan"] },
-  { nameAr: "أريحا", nameEn: "Jericho", lat: 31.8595, lng: 35.4444, keywords: ["أريحا", "Jericho"] },
-  { nameAr: "جبل سيناء", nameEn: "Mount Sinai", lat: 28.5392, lng: 33.9749, keywords: ["سيناء", "حوريب", "Sinai", "Horeb"] },
-  { nameAr: "مصر", nameEn: "Egypt", lat: 30.0444, lng: 31.2357, keywords: ["مصر", "فرعون", "Egypt"] },
-  { nameAr: "بابل", nameEn: "Babylon", lat: 32.5364, lng: 44.4208, keywords: ["بابل", "الكلدانيين", "Babylon"] },
-  { nameAr: "دمشق", nameEn: "Damascus", lat: 33.5138, lng: 36.2765, keywords: ["دمشق", "أرام", "Damascus"] },
-  { nameAr: "أنطاكية", nameEn: "Antioch", lat: 36.2021, lng: 36.1601, keywords: ["أنطاكية", "Antioch"] },
-  { nameAr: "أفسس", nameEn: "Ephesus", lat: 37.9411, lng: 27.3419, keywords: ["أفسس", "Ephesus"] },
-  { nameAr: "كورنثوس", nameEn: "Corinth", lat: 37.9056, lng: 22.8789, keywords: ["كورنثوس", "Corinth"] },
-  { nameAr: "روما", nameEn: "Rome", lat: 41.9028, lng: 12.4964, keywords: ["رومية", "روما", "قيصر", "Rome"] },
-  { nameAr: "جنة عدن (بلاد ما بين النهرين)", nameEn: "Mesopotamia / Eden", lat: 31.0000, lng: 47.4000, keywords: ["عدن", "الفرات", "دجلة", "Eden", "Euphrates"] }
-];
-
 const FALLBACK_GEN_1 = [
   { verse: 1, text: "فِي الْبَدْءِ خَلَقَ اللَّهُ السَّمَاوَاتِ وَالأَرْضَ." },
   { verse: 2, text: "وَكَانَتِ الأَرْضُ خَرِبَةً وَخَالِيَةً، وَعَلَى وَجْهِ الْغَمْرِ ظُلْمَةٌ، وَرُوحُ اللَّهِ يَرِفُّ عَلَى وَجْهِ الْمِيَاهِ." },
-  { verse: 3, text: "وَقَالَ اللَّهُ: «لِيَكُنْ نُورٌ» فكانَ نُورٌ." },
+  { verse: 3, text: "وَقَالَ اللَّهُ: «لِيَكُنْ نُورٌ» فَكَانَ نُورٌ." },
   { verse: 4, text: "وَرَأَى اللَّهُ النُّورَ أَنَّهُ حَسَنٌ. وَفَصَلَ اللَّهُ بَيْنَ النُّورِ وَالظُّلْمَةِ." },
   { verse: 5, text: "وَدَعَا اللَّهُ النُّورَ نَهَاراً، وَالظُّلْمَةُ دَعَاهَا لَيْلاً. وَكَانَ مَسَاءٌ وَكَانَ صَبَاحٌ يَوْماً وَاحِداً." }
 ];
@@ -184,101 +136,86 @@ document.addEventListener('DOMContentLoaded', async function() {
   populateChapters();
   populateTranslations();
   populateCommentarySources();
+  updateProxyBadge();
   bindEvents();
   await loadChapterData();
 });
 
 function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\]/g, '\\$&');
-}
-
-function stripArabicDiacritics(str) {
-  return String(str || '').replace(/[\u064B-\u065F\u0670]/g, '');
-}
-
+function escapeRegex(str) { return str.replace(/[.*+?^${}()|[\]\]/g, '\\$&'); }
+function stripArabicDiacritics(str) { return String(str || '').replace(/[\u064B-\u065F\u0670]/g, ''); }
 function showToast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = msg;
-  el.classList.remove('hidden');
+  el.textContent = msg; el.classList.remove('hidden');
   clearTimeout(showToast._t);
   showToast._t = setTimeout(function() { el.classList.add('hidden'); }, 2200);
 }
-
-function getBook(id) {
-  return BOOKS.find(function(b) { return b.id == id; }) || BOOKS[0];
-}
-
-function getTrans(id) {
-  return TRANSLATIONS.find(function(t) { return t.id === id; }) || TRANSLATIONS[0];
-}
-
-function applyLangChip(el, transObj) {
-  el.textContent = transObj.short;
-  el.className = 'lang-chip ' + (transObj.badgeClass || 'lang-en');
+function getBook(id) { return BOOKS.find(function(b) { return b.id == id; }) || BOOKS[0]; }
+function getTrans(id) { return TRANSLATIONS.find(function(t) { return t.id === id; }) || TRANSLATIONS[0]; }
+function applyLangChip(el, t) { el.textContent = t.short; el.className = 'lang-chip ' + (t.badgeClass || 'lang-en'); }
+function updateProxyBadge() {
+  const b = document.getElementById('proxyBadge');
+  b.textContent = state.customProxy ? '⚙️ وسيط مخصص مفعل' : '🌐 مباشر + وسيط تلقائي';
 }
 
 function populateBooks() {
-  const bookSelect = document.getElementById('bookSelect');
-  bookSelect.innerHTML = BOOKS.map(function(b) {
-    return '<option value="' + b.id + '">' + b.ar + ' — ' + b.en + '</option>';
-  }).join('');
-  bookSelect.value = state.book;
+  const s = document.getElementById('bookSelect');
+  s.innerHTML = BOOKS.map(function(b) { return '<option value="' + b.id + '">' + b.ar + ' — ' + b.en + '</option>'; }).join('');
+  s.value = state.book;
 }
-
 function populateChapters() {
-  const bookObj = getBook(state.book);
-  const chapterSelect = document.getElementById('chapterSelect');
-  let html = '';
-  for (let i = 1; i <= bookObj.chapters; i++) {
-    html += '<option value="' + i + '">إصحاح ' + i + '</option>';
-  }
-  chapterSelect.innerHTML = html;
-  chapterSelect.value = state.chapter;
+  const b = getBook(state.book);
+  const s = document.getElementById('chapterSelect');
+  let h = '';
+  for (let i = 1; i <= b.chapters; i++) h += '<option value="' + i + '">إصحاح ' + i + '</option>';
+  s.innerHTML = h;
+  s.value = state.chapter;
 }
-
 function populateTranslations() {
-  const selA = document.getElementById('translationA');
-  const selB = document.getElementById('translationB');
-  const optionsHtml = TRANSLATIONS.map(function(t) {
-    return '<option value="' + t.id + '">' + t.short + ' • ' + t.name + '</option>';
-  }).join('');
-  selA.innerHTML = optionsHtml;
-  selB.innerHTML = optionsHtml;
-  selA.value = state.transA;
-  selB.value = state.transB;
+  const opts = TRANSLATIONS.map(function(t) { return '<option value="' + t.id + '">' + t.short + ' • ' + t.name + '</option>'; }).join('');
+  const a = document.getElementById('translationA');
+  const b = document.getElementById('translationB');
+  a.innerHTML = opts; b.innerHTML = opts;
+  a.value = state.transA; b.value = state.transB;
 }
-
 function populateCommentarySources() {
   const sel = document.getElementById('commentarySourceSelect');
-  const filtered = COMMENTARY_SOURCES.filter(function(s) { return s.lang === state.commentaryLang; });
-  sel.innerHTML = filtered.map(function(s) {
-    return '<option value="' + s.id + '">' + escapeHtml(s.label) + '</option>';
-  }).join('');
-  state.commentarySource = filtered[0] ? filtered[0].id : 'matthew-henry';
+  const list = COMMENTARY_SOURCES.filter(function(s) { return s.lang === state.commentaryLang; });
+  sel.innerHTML = list.map(function(s) { return '<option value="' + s.id + '">' + escapeHtml(s.label) + '</option>'; }).join('');
+  state.commentarySource = list[0] ? list[0].id : 'matthew-henry';
   sel.value = state.commentarySource;
 }
 
-async function fetchJsonSafe(url, timeoutMs = 10000) {
-  const controller = new AbortController();
-  const timer = setTimeout(function() { controller.abort(); }, timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const txt = (await res.text()).replace(/^\uFEFF/, '');
-    return JSON.parse(txt);
-  } finally {
-    clearTimeout(timer);
+async function fetchTextWithProxy(url, timeoutMs = 8500) {
+  const candidates = [url];
+  if (state.customProxy) {
+    candidates.push(state.customProxy.endsWith('=') ? (state.customProxy + encodeURIComponent(url)) : (state.customProxy + url));
   }
+  PROXY_TEMPLATES.forEach(function(fn) { candidates.push(fn(url)); });
+
+  let lastErr = null;
+  for (const candidate of candidates) {
+    const controller = new AbortController();
+    const timer = setTimeout(function() { controller.abort(); }, timeoutMs);
+    try {
+      const res = await fetch(candidate, { signal: controller.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return (await res.text()).replace(/^\uFEFF/, '');
+    } catch (e) {
+      lastErr = e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error('تعذر الاتصال بالوسيط');
+}
+
+async function fetchJsonSafe(url, timeoutMs = 8500) {
+  const txt = await fetchTextWithProxy(url, timeoutMs);
+  return JSON.parse(txt);
 }
 
 async function getThiagoBible(transObj) {
@@ -287,100 +224,67 @@ async function getThiagoBible(transObj) {
     'https://raw.githubusercontent.com/thiagobodruk/bible/master/json/' + transObj.thiagoFile,
     'https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/' + transObj.thiagoFile
   ];
-  let lastErr = null;
-  for (const url of urls) {
+  for (const u of urls) {
     try {
-      const data = await fetchJsonSafe(url);
+      const data = await fetchJsonSafe(u);
       if (Array.isArray(data) && data.length > 0) {
         state.bibleCache[transObj.id] = data;
         return data;
       }
-    } catch (e) {
-      lastErr = e;
-    }
+    } catch (_) {}
   }
-  throw lastErr || new Error('فشل تحميل مصدر البيانات');
+  throw new Error('فشل تحميل ملف الترجمة المفتوح');
 }
 
 async function fetchChapterVerses(transId, bookId, chapterNum) {
-  const transObj = getTrans(transId);
-  const bookObj = getBook(bookId);
-  const cacheKey = transId + ':' + bookId + ':' + chapterNum;
-  if (state.chapterCache[cacheKey]) return state.chapterCache[cacheKey];
+  const t = getTrans(transId);
+  const b = getBook(bookId);
+  const key = transId + ':' + bookId + ':' + chapterNum;
+  if (state.chapterCache[key]) return state.chapterCache[key];
 
-  if (transObj.scope === 'ot' && bookId > 39) {
-    throw new Error('النص العبري الماسوري (HE) مخصص للعهد القديم فقط (الأسفار 1–39).');
-  }
-  if (transObj.scope === 'nt' && bookId < 40) {
-    throw new Error('اليونانية (GR) مخصصة للعهد الجديد فقط (الأسفار 40–66).');
-  }
+  if (t.scope === 'ot' && bookId > 39) throw new Error('هذا النص مخصص للعهد القديم فقط (الأسفار 1–39).');
+  if (t.scope === 'nt' && bookId < 40) throw new Error('هذا النص مخصص للعهد الجديد فقط (الأسفار 40–66).');
 
-  const errors = [];
-
-  if (transObj.id === 'he_wlc' && transObj.bollsCode) {
+  // 1. HelloAO API (يدعم العربية، الإنجليزية KJV/ASV/WEB، والتفاسير)
+  if (t.helloaoId) {
     try {
-      const data = await fetchJsonSafe('https://bolls.life/get-text/' + transObj.bollsCode + '/' + bookId + '/' + chapterNum + '/');
-      const verses = data.map(function(item, i) {
-        return { verse: item.verse || (i + 1), text: String(item.text || '').replace(/<[^>]*>/g, '').trim() };
-      }).filter(function(v) { return v.text; });
-      if (verses.length > 0) {
-        state.chapterCache[cacheKey] = verses;
-        return verses;
-      }
-    } catch (e) { errors.push(e.message); }
-  }
-
-  if (transObj.helloaoId) {
-    try {
-      const data = await fetchJsonSafe('https://bible.helloao.org/api/' + transObj.helloaoId + '/' + bookObj.code + '/' + chapterNum + '.json');
+      const data = await fetchJsonSafe('https://bible.helloao.org/api/' + t.helloaoId + '/' + b.code + '/' + chapterNum + '.json');
       const content = (data.chapter && data.chapter.content) ? data.chapter.content : [];
-      const verses = content
-        .filter(function(c) { return c.type === 'verse'; })
-        .map(function(v) {
-          const text = (v.content || []).map(function(x) { return typeof x === 'string' ? x : (x.text || ''); }).join(' ').trim();
-          return { verse: v.number, text: text };
-        })
-        .filter(function(v) { return v.text; });
-      if (verses.length > 0) {
-        state.chapterCache[cacheKey] = verses;
-        return verses;
-      }
-    } catch (e) { errors.push(e.message); }
+      const verses = content.filter(function(c) { return c.type === 'verse'; }).map(function(v) {
+        const txt = (v.content || []).map(function(x) { return typeof x === 'string' ? x : (x.text || ''); }).join(' ').trim();
+        return { verse: v.number, text: txt };
+      }).filter(function(v) { return v.text; });
+      if (verses.length > 0) { state.chapterCache[key] = verses; return verses; }
+    } catch (_) {}
   }
 
-  if (transObj.thiagoFile) {
+  // 2. Bolls.life (يدعم WLC العبري، LXX اليوناني للعهد القديم، TR/NT، KJV/ASV، SVD)
+  if (t.bollsCode) {
     try {
-      const fullData = await getThiagoBible(transObj);
-      const bookIndex = transObj.scope === 'nt' ? (bookId - 40) : (bookId - 1);
-      const bookData = fullData[bookIndex];
-      const rawVerses = bookData && bookData.chapters ? bookData.chapters[chapterNum - 1] : null;
-      if (Array.isArray(rawVerses) && rawVerses.length > 0) {
-        const verses = rawVerses.map(function(txt, i) { return { verse: i + 1, text: String(txt || '').trim() }; });
-        state.chapterCache[cacheKey] = verses;
-        return verses;
-      }
-    } catch (e) { errors.push(e.message); }
-  }
-
-  if (transObj.bollsCode) {
-    try {
-      const data = await fetchJsonSafe('https://bolls.life/get-text/' + transObj.bollsCode + '/' + bookId + '/' + chapterNum + '/');
+      const data = await fetchJsonSafe('https://bolls.life/get-text/' + t.bollsCode + '/' + bookId + '/' + chapterNum + '/');
       const verses = data.map(function(item, i) {
         return { verse: item.verse || (i + 1), text: String(item.text || '').replace(/<[^>]*>/g, '').trim() };
       }).filter(function(v) { return v.text; });
-      if (verses.length > 0) {
-        state.chapterCache[cacheKey] = verses;
+      if (verses.length > 0) { state.chapterCache[key] = verses; return verses; }
+    } catch (_) {}
+  }
+
+  // 3. ThiagoBodruk GitHub / jsDelivr (عبر مباشر + وسيط تلقائي)
+  if (t.thiagoFile) {
+    try {
+      const full = await getThiagoBible(t);
+      const bookIdx = t.scope === 'nt' ? (bookId - 40) : (bookId - 1);
+      const raw = full[bookIdx] && full[bookIdx].chapters ? full[bookIdx].chapters[chapterNum - 1] : null;
+      if (Array.isArray(raw) && raw.length > 0) {
+        const verses = raw.map(function(txt, i) { return { verse: i + 1, text: String(txt || '').trim() }; });
+        state.chapterCache[key] = verses;
         return verses;
       }
-    } catch (e) { errors.push(e.message); }
+    } catch (_) {}
   }
 
-  // مسار احتياطي أخير لتكوين 1 عند انقطاع الشبكة بالكامل
-  if (transObj.id === 'ar_svd' && bookId === 1 && chapterNum === 1) {
-    return FALLBACK_GEN_1;
-  }
-
-  throw new Error('تعذر جلب الإصحاح من المصادر المفتوحة (' + (errors[0] || 'غير متاح') + ')');
+  if (t.id === 'ar_svd' && bookId === 1 && chapterNum === 1) return FALLBACK_GEN_1;
+  throw new Error('تعذر جلب الإصحاح من المصادر المفتوحة والوسيط.');
 }
 
 async function loadChapterData() {
@@ -390,15 +294,13 @@ async function loadChapterData() {
   const transA = getTrans(state.transA);
   const searchQuery = document.getElementById('searchInput').value || '';
 
-  document.getElementById('statusBadge').textContent = transA.short + ' • ' + bookObj.ar + ' ' + state.chapter;
   applyLangChip(document.getElementById('langChipA'), transA);
   versesAEl.innerHTML = '<div class="info-card">⏳ جاري تحميل النص الكتابي...</div>';
 
   try {
     state.versesDataA = await fetchChapterVerses(state.transA, state.book, state.chapter);
-    const titleA = transA.dir === 'rtl' ? bookObj.ar : bookObj.en;
     document.getElementById('headerA').textContent = transA.name;
-    document.getElementById('metaA').textContent = titleA + ' • إصحاح ' + state.chapter + ' (' + state.versesDataA.length + ' آية)';
+    document.getElementById('metaA').textContent = (transA.dir === 'rtl' ? bookObj.ar : bookObj.en) + ' • إصحاح ' + state.chapter + ' (' + state.versesDataA.length + ' آية)';
     renderVerses(versesAEl, state.versesDataA, state.transA, searchQuery);
 
     if (state.isParallel) {
@@ -407,9 +309,8 @@ async function loadChapterData() {
       versesBEl.innerHTML = '<div class="info-card">⏳ جاري تحميل نص المقارنة...</div>';
       try {
         state.versesDataB = await fetchChapterVerses(state.transB, state.book, state.chapter);
-        const titleB = transB.dir === 'rtl' ? bookObj.ar : bookObj.en;
         document.getElementById('headerB').textContent = transB.name;
-        document.getElementById('metaB').textContent = titleB + ' • إصحاح ' + state.chapter + ' (' + state.versesDataB.length + ' آية)';
+        document.getElementById('metaB').textContent = (transB.dir === 'rtl' ? bookObj.ar : bookObj.en) + ' • إصحاح ' + state.chapter + ' (' + state.versesDataB.length + ' آية)';
         renderVerses(versesBEl, state.versesDataB, state.transB, searchQuery);
       } catch (errB) {
         state.versesDataB = [];
@@ -430,181 +331,24 @@ function renderVerses(container, verses, transId, searchQuery) {
   container.setAttribute('dir', meta.dir);
   container.setAttribute('lang', meta.lang);
   const qClean = stripArabicDiacritics((searchQuery || '').trim());
-
   container.innerHTML = verses.map(function(v, idx) {
     const rawText = (meta.lang === 'ar' && !state.showDiacritics) ? stripArabicDiacritics(v.text) : v.text;
     let textHtml = escapeHtml(rawText);
     if (qClean) {
       const target = meta.lang === 'ar' ? stripArabicDiacritics(rawText) : rawText;
-      const regex = new RegExp('(' + escapeRegex(qClean) + ')', 'gi');
-      if (regex.test(target)) {
+      if (new RegExp('(' + escapeRegex(qClean) + ')', 'gi').test(target)) {
         textHtml = escapeHtml(rawText).replace(new RegExp('(' + escapeRegex(searchQuery.trim()) + ')', 'gi'), '<mark>$1</mark>');
       }
     }
     const isSel = idx === state.selectedVerseIndex;
     return '<div class="verse-item' + (isSel ? ' selected' : '') + '" data-index="' + idx + '">' +
-      '<span class="verse-num">' + v.verse + '</span>' +
-      '<span class="verse-text">' + textHtml + '</span>' +
+      '<span class="verse-num">' + v.verse + '</span><span class="verse-text">' + textHtml + '</span>' +
       '<div class="verse-actions' + (isSel ? '' : ' hidden') + '">' +
         '<button type="button" class="verse-action-btn" data-action="copy" data-index="' + idx + '">📋 نسخ</button>' +
         '<button type="button" class="verse-action-btn" data-action="lexicon" data-index="' + idx + '">🔤 أصل الكلمات</button>' +
         '<button type="button" class="verse-action-btn" data-action="slide" data-index="' + idx + '">🖥️ عرض شريحة</button>' +
-      '</div>' +
-    '</div>';
+      '</div></div>';
   }).join('');
-}
-
-function selectVerse(idx) {
-  state.selectedVerseIndex = idx;
-  document.querySelectorAll('.verse-item').forEach(function(el) {
-    const active = parseInt(el.dataset.index, 10) === idx;
-    el.classList.toggle('selected', active);
-    const act = el.querySelector('.verse-actions');
-    if (act) act.classList.toggle('hidden', !active);
-  });
-}
-
-function copyVerse(idx) {
-  const vA = state.versesDataA[idx];
-  if (!vA) return;
-  const bookObj = getBook(state.book);
-  const transA = getTrans(state.transA);
-  let text = '"' + vA.text.trim() + '" (' + bookObj.ar + ' ' + state.chapter + ':' + vA.verse + ' — ' + transA.short + ')';
-  if (state.isParallel && state.versesDataB[idx]) {
-    const transB = getTrans(state.transB);
-    text += '\n"' + state.versesDataB[idx].text.trim() + '" (' + bookObj.en + ' ' + state.chapter + ':' + vA.verse + ' — ' + transB.short + ')';
-  }
-  navigator.clipboard.writeText(text).then(function() { showToast('✅ تم نسخ الآية'); }).catch(function() { showToast('تعذر النسخ'); });
-}
-
-async function getStrongEntry(strongId) {
-  if (state.lexiconCache[strongId]) return state.lexiconCache[strongId];
-  const dicts = strongId.startsWith('H') ? ['BDBT', 'BROWN'] : ['THAYER', 'BDBT'];
-  for (const dict of dicts) {
-    try {
-      const data = await fetchJsonSafe('https://bolls.life/dictionary-definition/' + dict + '/' + encodeURIComponent(strongId) + '/');
-      if (Array.isArray(data) && data.length > 0) {
-        const entry = {
-          lexeme: (data[0].lexeme || '').trim(),
-          translit: (data[0].transliteration || '').trim(),
-          def: String(data[0].definition || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
-          dict: dict
-        };
-        if (entry.lexeme || entry.def) {
-          state.lexiconCache[strongId] = entry;
-          return entry;
-        }
-      }
-    } catch (_) {}
-  }
-  const fallback = { lexeme: '', translit: '', def: '', dict: '' };
-  state.lexiconCache[strongId] = fallback;
-  return fallback;
-}
-
-async function openLexiconForVerse(idx) {
-  state.selectedVerseIndex = idx;
-  document.getElementById('commentaryToolbar').classList.add('hidden');
-  const drawer = document.getElementById('sidePanel');
-  const title = document.getElementById('sidePanelTitle');
-  const body = document.getElementById('sidePanelContent');
-  const bookObj = getBook(state.book);
-  const isOT = state.book <= 39;
-  const origLang = isOT ? 'he' : 'el';
-  const origLabel = isOT ? 'العبرية الأصلية (HE)' : 'اليونانية الأصلية (GR)';
-  const verseNum = idx + 1;
-
-  drawer.classList.remove('hidden');
-  title.textContent = '🔤 تحليل الأصول — ' + bookObj.ar + ' ' + state.chapter + ':' + verseNum;
-  body.innerHTML = '<div class="info-card">⏳ جاري استخراج الكلمات الأصلية...</div>';
-
-  try {
-    const arVerse = state.versesDataA[idx] || { text: '' };
-    const chKey = state.book + ':' + state.chapter;
-    if (!state.strongChapterCache[chKey]) {
-      state.strongChapterCache[chKey] = await fetchJsonSafe('https://bolls.life/get-text/KJV/' + state.book + '/' + state.chapter + '/');
-    }
-    const strongObj = (state.strongChapterCache[chKey] || []).find(function(v) { return v.verse === verseNum; });
-
-    const tokens = [];
-    if (strongObj && strongObj.text) {
-      const regex = /([a-zA-Z'\-]+)<S>(\d+)<\/S>/g;
-      const prefix = isOT ? 'H' : 'G';
-      let match;
-      while ((match = regex.exec(strongObj.text)) !== null) {
-        tokens.push({ engWord: match[1], strongId: prefix + match[2] });
-      }
-    }
-
-    const limited = tokens.slice(0, 14);
-    const enriched = await Promise.all(limited.map(async function(tk) {
-      const info = await getStrongEntry(tk.strongId);
-      const shortGloss = info.def ? info.def.split(/[.;:]/)[0].slice(0, 34) : tk.engWord;
-      return {
-        strongId: tk.strongId,
-        engWord: tk.engWord,
-        lexeme: info.lexeme || tk.engWord,
-        translit: info.translit,
-        gloss: shortGloss
-      };
-    }));
-
-    const tokensHtml = enriched.length > 0
-      ? '<div class="token-grid">' + enriched.map(function(item, i) {
-          return '<div class="token-card' + (i === 0 ? ' active' : '') + '" data-strong="' + escapeHtml(item.strongId) + '" data-eng="' + escapeHtml(item.engWord) + '">' +
-            '<span class="token-orig" lang="' + origLang + '" dir="' + (isOT ? 'rtl' : 'ltr') + '">' + escapeHtml(item.lexeme) + '</span>' +
-            (item.translit ? '<span class="token-translit">' + escapeHtml(item.translit) + '</span>' : '') +
-            '<span class="token-gloss">' + escapeHtml(item.gloss) + '</span>' +
-            '<span class="token-code">' + escapeHtml(item.strongId) + '</span>' +
-          '</div>';
-        }).join('') + '</div>'
-      : '<div class="info-card">لا توجد بيانات تحليل لفظي متاحة لهذه الآية.</div>';
-
-    body.innerHTML =
-      '<div class="info-card"><strong>النص العربي:</strong><br>' + escapeHtml(arVerse.text) + '</div>' +
-      '<div class="info-card"><strong>' + origLabel + ':</strong><div class="source-note">اضغط على أي كلمة لعرض أصلها المعجمي</div>' + tokensHtml + '</div>' +
-      '<div id="tokenDetailBox" class="lexicon-detail hidden"></div>';
-
-    const firstCard = body.querySelector('.token-card');
-    if (firstCard) inspectToken(firstCard);
-  } catch (_) {
-    body.innerHTML = '<div class="error-box">⚠️ تعذر تحميل أصول الكلمات حالياً.</div>';
-  }
-}
-
-async function inspectToken(el) {
-  document.querySelectorAll('.token-card').forEach(function(c) { c.classList.remove('active'); });
-  el.classList.add('active');
-  const strongId = el.dataset.strong;
-  const engWord = el.dataset.eng;
-  const isOT = state.book <= 39;
-  const origLang = isOT ? 'he' : 'el';
-  const box = document.getElementById('tokenDetailBox');
-  box.classList.remove('hidden');
-  box.innerHTML = '⏳ جاري جلب المعجم...';
-
-  const info = await getStrongEntry(strongId);
-  let arMeaning = '';
-  try {
-    const q = (engWord + ' ' + (info.def || '')).slice(0, 120);
-    const tr = await fetchJsonSafe('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q) + '&langpair=en|ar');
-    if (tr.responseData && tr.responseData.translatedText) arMeaning = tr.responseData.translatedText;
-  } catch (_) {}
-
-  box.innerHTML =
-    '<div class="lexicon-orig-banner" lang="' + origLang + '" dir="' + (isOT ? 'rtl' : 'ltr') + '">' + escapeHtml(info.lexeme || engWord) + '</div>' +
-    '<div class="lexicon-meta-row">' +
-      (info.translit ? '<span class="tag">النطق: ' + escapeHtml(info.translit) + '</span>' : '') +
-      '<span class="tag">المرجع: ' + escapeHtml(strongId) + '</span>' +
-    '</div>' +
-    (arMeaning ? '<div class="info-card"><strong>المعنى بالعربية:</strong><br>' + escapeHtml(arMeaning) + '</div>' : '') +
-    (info.def ? '<div class="info-card" dir="ltr"><strong>Lexicon:</strong><br>' + escapeHtml(info.def.slice(0, 320)) + '</div>' : '');
-}
-
-async function translateTextToAr(text) {
-  const q = String(text || '').slice(0, 360);
-  const tr = await fetchJsonSafe('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q) + '&langpair=en|ar');
-  return (tr.responseData && tr.responseData.translatedText) ? tr.responseData.translatedText : '';
 }
 
 async function openStudyNotes() {
@@ -614,136 +358,66 @@ async function openStudyNotes() {
   const toolbar = document.getElementById('commentaryToolbar');
   const bookObj = getBook(state.book);
   const srcId = state.commentarySource;
-  const cacheKey = srcId + ':' + bookObj.code + ':' + state.chapter;
 
   toolbar.classList.remove('hidden');
   drawer.classList.remove('hidden');
   title.textContent = '📖 مكتبة التفاسير — ' + bookObj.ar + ' ' + state.chapter;
   body.innerHTML = '<div class="info-card">⏳ جاري تحميل التفسير...</div>';
 
-  if (state.commentaryCache[cacheKey]) {
-    body.innerHTML = state.commentaryCache[cacheKey];
-    return;
-  }
-
   if (srcId === 'ar_custom_json') {
     try {
-      const customData = await fetchJsonSafe('./commentaries/ar.json');
-      const entry = customData[bookObj.code + ':' + state.chapter] || customData[bookObj.code];
-      if (entry) {
-        const html = '<div class="info-card"><strong>تفسير عربي (ملف محلي):</strong><br>' + escapeHtml(typeof entry === 'string' ? entry : JSON.stringify(entry)) + '</div>';
-        state.commentaryCache[cacheKey] = html;
-        body.innerHTML = html;
-        return;
-      }
+      const data = await fetchJsonSafe('./commentaries/ar.json');
+      const entry = data[bookObj.code + ':' + state.chapter] || data[bookObj.code];
+      body.innerHTML = '<div class="info-card"><strong>تفسير عربي إنجيلي:</strong><br>' + escapeHtml(entry || 'لا يوجد إدخال مسجل لهذا الإصحاح بعد في commentaries/ar.json.') + '</div>';
+      return;
     } catch (_) {}
-    body.innerHTML = '<div class="info-card">لم يُعثر على ملف <code>commentaries/ar.json</code> بعد؛ يمكنك إضافته داخل المجلد أو التبديل إلى الشروحات المدمجة أو الإنجليزية.</div>';
+  }
+
+  if (srcId === 'ar_open_index') {
+    body.innerHTML =
+      '<div class="info-card"><strong>فهرس التفاسير العربية المفتوحة (GitHub / Archive):</strong><br>' +
+      '• <a href="https://archive.org/search?query=arabic+bible+commentary" target="_blank" rel="noopener">Internet Archive — تفاسير عربية مفتوحة</a><br>' +
+      '• <a href="https://github.com/topics/arabic-bible" target="_blank" rel="noopener">GitHub — مستودعات عربية مفتوحة</a><br>' +
+      '<div class="source-note">يمكنك ربط ملفات JSON محلية داخل مجلد <code>commentaries/</code>.</div></div>';
     return;
   }
 
   if (srcId === 'ar_svd_notes') {
-    const verses = state.versesDataA.slice(0, 12);
-    const intro = '<div class="info-card"><strong>بطاقة سياق إصحاح ' + bookObj.ar + ' ' + state.chapter + ':</strong><br>' +
-      'القسم: ' + (state.book <= 39 ? 'العهد القديم' : 'العهد الجديد') + ' • عدد الآيات: ' + state.versesDataA.length +
-      '<div class="source-note">للتفسير التفصيلي الكامل اختر تبويب English (Matthew Henry / JFB) مع زر الترجمة الفورية.</div></div>';
-    const cards = verses.map(function(v) {
+    const cards = state.versesDataA.slice(0, 12).map(function(v) {
       return '<div class="info-card"><strong>آية ' + v.verse + ':</strong> ' + escapeHtml(v.text) + '</div>';
     }).join('');
-    const html = intro + cards;
-    state.commentaryCache[cacheKey] = html;
-    body.innerHTML = html;
+    body.innerHTML = '<div class="info-card"><strong>سياق إصحاح ' + bookObj.ar + ' ' + state.chapter + '</strong> (' + (state.book <= 39 ? 'العهد القديم' : 'العهد الجديد') + ')</div>' + cards;
+    return;
+  }
+
+  if (srcId === 'calvin-archive') {
+    const query = encodeURIComponent('John Calvin commentary ' + bookObj.en);
+    body.innerHTML =
+      '<div class="info-card" dir="ltr"><strong>John Calvin Commentaries (Reformed / Calvinist)</strong><br>' +
+      'Book: <b>' + escapeHtml(bookObj.en) + '</b> • Chapter: <b>' + state.chapter + '</b><br>' +
+      '<a href="https://ccel.org/search?q=' + query + '" target="_blank" rel="noopener">Open in CCEL (Christian Classics Ethereal Library)</a> • ' +
+      '<a href="https://archive.org/details/calvinscommentar00calv?q=' + encodeURIComponent(bookObj.en + ' ' + state.chapter) + '" target="_blank" rel="noopener">Search Internet Archive</a></div>';
     return;
   }
 
   try {
     const data = await fetchJsonSafe('https://bible.helloao.org/api/c/' + srcId + '/' + bookObj.code + '/' + state.chapter + '.json');
     const content = (data.chapter && data.chapter.content) ? data.chapter.content : [];
-    const items = content
-      .filter(function(item) { return item.type === 'verse'; })
-      .map(function(item, i) {
-        const txt = (item.content || []).map(function(c) { return typeof c === 'string' ? c : (c.text || ''); }).join(' ').trim();
-        return '<div class="info-card" dir="ltr"><strong>Verse ' + escapeHtml(item.number) + ':</strong> ' + escapeHtml(txt) +
-          '<div class="info-actions" dir="rtl"><button type="button" class="verse-action-btn" data-tr-idx="' + i + '">🌐 ترجمة إلى العربية</button></div>' +
-          '<div class="tr-out hidden" id="trOut_' + i + '"></div></div>';
-      });
-    const html = items.length > 0 ? items.join('') : '<div class="info-card">لا توجد شروحات متوفرة لهذا الإصحاح.</div>';
-    state.commentaryCache[cacheKey] = html;
-    body.innerHTML = html;
-  } catch (_) {
-    body.innerHTML = '<div class="error-box">⚠️ تعذر الوصول إلى خادم التفسير الخارجي لهذا الإصحاح حالياً.</div>';
-  }
-}
-
-function openBiblicalMap() {
-  const modal = document.getElementById('mapModal');
-  const listEl = document.getElementById('mapLocationsList');
-  modal.classList.remove('hidden');
-
-  if (!state.mapInstance && typeof L !== 'undefined') {
-    state.mapInstance = L.map('mapContainer').setView([31.7767, 35.2345], 7);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(state.mapInstance);
-  }
-  if (state.mapInstance) {
-    setTimeout(function() { state.mapInstance.invalidateSize(); }, 200);
-    state.mapInstance.eachLayer(function(layer) {
-      if (layer instanceof L.Marker) state.mapInstance.removeLayer(layer);
+    const items = content.filter(function(i) { return i.type === 'verse'; }).map(function(item, i) {
+      const txt = (item.content || []).map(function(c) { return typeof c === 'string' ? c : (c.text || ''); }).join(' ').trim();
+      return '<div class="info-card" dir="ltr"><strong>Verse ' + escapeHtml(item.number) + ':</strong> ' + escapeHtml(txt) +
+        '<div class="info-actions" dir="rtl"><button type="button" class="verse-action-btn" data-tr-idx="' + i + '">🌐 ترجمة إلى العربية</button></div>' +
+        '<div class="tr-out hidden" id="trOut_' + i + '"></div></div>';
     });
-  }
-
-  const combined = state.versesDataA.concat(state.isParallel ? state.versesDataB : []);
-  const text = combined.map(function(v) { return v.text; }).join(' ');
-  const matched = BIBLICAL_LOCATIONS.filter(function(loc) { return loc.keywords.some(function(kw) { return text.includes(kw); }); });
-  const locs = matched.length > 0 ? matched : BIBLICAL_LOCATIONS.slice(0, 6);
-
-  listEl.innerHTML = '<strong>' + (matched.length > 0 ? 'مواقع الإصحاح:' : 'أبرز المواقع:') + '</strong>';
-  locs.forEach(function(loc) {
-    let marker = null;
-    if (state.mapInstance) {
-      marker = L.marker([loc.lat, loc.lng]).addTo(state.mapInstance).bindPopup('<b>' + escapeHtml(loc.nameAr) + '</b><br>' + escapeHtml(loc.nameEn));
-    }
-    const badge = document.createElement('span');
-    badge.className = 'loc-badge';
-    badge.textContent = loc.nameAr;
-    badge.onclick = function() {
-      if (state.mapInstance && marker) {
-        state.mapInstance.setView([loc.lat, loc.lng], 10);
-        marker.openPopup();
-      }
-    };
-    listEl.appendChild(badge);
-  });
-}
-
-function openPresentationAt(idx) {
-  state.selectedVerseIndex = idx || 0;
-  const overlay = document.getElementById('presentationOverlay');
-  overlay.classList.remove('hidden');
-  if (overlay.requestFullscreen) overlay.requestFullscreen().catch(function() {});
-  renderPresentationSlide();
-}
-
-function renderPresentationSlide() {
-  const idx = state.selectedVerseIndex;
-  const vA = state.versesDataA[idx];
-  if (!vA) return;
-  const bookObj = getBook(state.book);
-  const metaA = getTrans(state.transA);
-  const slideBox = document.getElementById('presSlideContent');
-  document.getElementById('presSlideCounter').textContent = (idx + 1) + ' / ' + state.versesDataA.length;
-  slideBox.style.fontSize = state.presFontSize + 'px';
-
-  if (state.isParallel && state.versesDataB[idx]) {
-    const metaB = getTrans(state.transB);
-    slideBox.innerHTML = '<div class="pres-parallel-grid"><div dir="' + metaA.dir + '">' + escapeHtml(vA.text) + '</div><div dir="' + metaB.dir + '">' + escapeHtml(state.versesDataB[idx].text) + '</div></div>' +
-      '<div class="pres-ref">' + escapeHtml(bookObj.ar) + ' ' + state.chapter + ':' + vA.verse + '</div>';
-  } else {
-    slideBox.innerHTML = '<div dir="' + metaA.dir + '">' + escapeHtml(vA.text) + '</div><div class="pres-ref">' + escapeHtml(bookObj.ar) + ' ' + state.chapter + ':' + vA.verse + '</div>';
+    body.innerHTML = items.length ? items.join('') : '<div class="info-card">لا توجد شروحات متوفرة لهذا الإصحاح.</div>';
+  } catch (_) {
+    body.innerHTML = '<div class="error-box">⚠️ تعذر الوصول إلى خادم التفسير الخارجي.</div>';
   }
 }
 
-function exitPresentation() {
-  document.getElementById('presentationOverlay').classList.add('hidden');
-  if (document.fullscreenElement) document.exitFullscreen().catch(function() {});
+async function translateTextToAr(text) {
+  const tr = await fetchJsonSafe('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(String(text || '').slice(0, 360)) + '&langpair=en|ar');
+  return (tr.responseData && tr.responseData.translatedText) ? tr.responseData.translatedText : '';
 }
 
 function bindEvents() {
@@ -752,13 +426,24 @@ function bindEvents() {
   document.getElementById('bookSelect').addEventListener('change', function(e) { state.book = parseInt(e.target.value, 10); state.chapter = 1; state.selectedVerseIndex = 0; populateChapters(); loadChapterData(); });
   document.getElementById('chapterSelect').addEventListener('change', function(e) { state.chapter = parseInt(e.target.value, 10); state.selectedVerseIndex = 0; loadChapterData(); });
 
-  document.getElementById('diacriticsToggleBtn').addEventListener('click', function(e) {
-    state.showDiacritics = !state.showDiacritics;
-    e.currentTarget.classList.toggle('active', state.showDiacritics);
-    renderVerses(document.getElementById('versesA'), state.versesDataA, state.transA, document.getElementById('searchInput').value);
-    if (state.isParallel && state.versesDataB.length > 0) {
-      renderVerses(document.getElementById('versesB'), state.versesDataB, state.transB, document.getElementById('searchInput').value);
-    }
+  document.getElementById('proxyConfigBtn').addEventListener('click', function() {
+    document.getElementById('customProxyInput').value = state.customProxy;
+    document.getElementById('proxyModal').classList.remove('hidden');
+  });
+  document.getElementById('closeProxyBtn').addEventListener('click', function() { document.getElementById('proxyModal').classList.add('hidden'); });
+  document.getElementById('saveProxyBtn').addEventListener('click', function() {
+    state.customProxy = document.getElementById('customProxyInput').value.trim();
+    localStorage.setItem('mishkat_custom_proxy', state.customProxy);
+    state.chapterCache = {};
+    updateProxyBadge();
+    document.getElementById('proxyModal').classList.add('hidden');
+    loadChapterData();
+  });
+  document.getElementById('clearProxyBtn').addEventListener('click', function() {
+    state.customProxy = '';
+    localStorage.removeItem('mishkat_custom_proxy');
+    document.getElementById('customProxyInput').value = '';
+    updateProxyBadge();
   });
 
   document.getElementById('toggleCompareBtn').addEventListener('click', function(e) {
@@ -769,13 +454,8 @@ function bindEvents() {
     document.getElementById('readerContainer').className = state.isParallel ? 'reader-grid parallel-mode' : 'reader-grid single-mode';
     loadChapterData();
   });
-
-  document.getElementById('toggleInterlinearBtn').addEventListener('click', function() { openLexiconForVerse(state.selectedVerseIndex); });
   document.getElementById('toggleStudyBtn').addEventListener('click', openStudyNotes);
   document.getElementById('closeSidePanelBtn').addEventListener('click', function() { document.getElementById('sidePanel').classList.add('hidden'); });
-  document.getElementById('openMapBtn').addEventListener('click', openBiblicalMap);
-  document.getElementById('closeMapBtn').addEventListener('click', function() { document.getElementById('mapModal').classList.add('hidden'); });
-
   document.querySelectorAll('.seg-btn').forEach(function(btn) {
     btn.addEventListener('click', function() {
       document.querySelectorAll('.seg-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -785,81 +465,28 @@ function bindEvents() {
       openStudyNotes();
     });
   });
-
-  document.getElementById('commentarySourceSelect').addEventListener('change', function(e) {
-    state.commentarySource = e.target.value;
-    openStudyNotes();
-  });
-
-  document.getElementById('readerContainer').addEventListener('click', function(e) {
-    const actionBtn = e.target.closest('[data-action]');
-    if (actionBtn) {
-      e.stopPropagation();
-      const idx = parseInt(actionBtn.dataset.index, 10);
-      if (actionBtn.dataset.action === 'copy') copyVerse(idx);
-      if (actionBtn.dataset.action === 'lexicon') openLexiconForVerse(idx);
-      if (actionBtn.dataset.action === 'slide') openPresentationAt(idx);
-      return;
-    }
-    const verseEl = e.target.closest('.verse-item');
-    if (verseEl) selectVerse(parseInt(verseEl.dataset.index, 10));
-  });
-
+  document.getElementById('commentarySourceSelect').addEventListener('change', function(e) { state.commentarySource = e.target.value; openStudyNotes(); });
   document.getElementById('sidePanelContent').addEventListener('click', async function(e) {
-    const tokenCard = e.target.closest('.token-card');
-    if (tokenCard) { inspectToken(tokenCard); return; }
     const trBtn = e.target.closest('[data-tr-idx]');
-    if (trBtn) {
-      const idx = trBtn.dataset.trIdx;
-      const card = trBtn.closest('.info-card');
-      const out = document.getElementById('trOut_' + idx);
-      if (!card || !out) return;
-      out.classList.remove('hidden');
-      out.className = 'info-card tr-out';
-      out.textContent = '⏳ جاري الترجمة...';
-      const raw = card.textContent.replace('🌐 ترجمة إلى العربية', '').trim();
-      const ar = await translateTextToAr(raw);
-      out.textContent = ar || 'تعذر إتمام الترجمة حالياً.';
-    }
+    if (!trBtn) return;
+    const card = trBtn.closest('.info-card');
+    const out = document.getElementById('trOut_' + trBtn.dataset.trIdx);
+    out.classList.remove('hidden'); out.textContent = '⏳ جاري الترجمة...';
+    out.textContent = await translateTextToAr(card.textContent.replace('🌐 ترجمة إلى العربية', '').trim()) || 'تعذر الترجمة.';
   });
-
+  document.getElementById('diacriticsToggleBtn').addEventListener('click', function(e) {
+    state.showDiacritics = !state.showDiacritics;
+    e.currentTarget.classList.toggle('active', state.showDiacritics);
+    renderVerses(document.getElementById('versesA'), state.versesDataA, state.transA, document.getElementById('searchInput').value);
+  });
   document.getElementById('searchInput').addEventListener('input', function(e) {
     renderVerses(document.getElementById('versesA'), state.versesDataA, state.transA, e.target.value);
-    if (state.isParallel && state.versesDataB.length > 0) {
-      renderVerses(document.getElementById('versesB'), state.versesDataB, state.transB, e.target.value);
-    }
   });
-
-  document.getElementById('fontIncreaseBtn').addEventListener('click', function() {
-    state.fontSize = Math.min(36, state.fontSize + 2);
-    document.documentElement.style.setProperty('--reader-size', state.fontSize + 'px');
-  });
-  document.getElementById('fontDecreaseBtn').addEventListener('click', function() {
-    state.fontSize = Math.max(15, state.fontSize - 2);
-    document.documentElement.style.setProperty('--reader-size', state.fontSize + 'px');
-  });
-  document.getElementById('themeToggleBtn').addEventListener('click', function(e) {
-    document.body.classList.toggle('dark-theme');
-    e.currentTarget.textContent = document.body.classList.contains('dark-theme') ? '☀️' : '🌙';
-  });
-  document.getElementById('presentationBtn').addEventListener('click', function() { openPresentationAt(state.selectedVerseIndex); });
-  document.getElementById('exitPresentationBtn').addEventListener('click', exitPresentation);
-  document.getElementById('presNextBtn').addEventListener('click', function() {
-    if (state.selectedVerseIndex < state.versesDataA.length - 1) { state.selectedVerseIndex++; renderPresentationSlide(); }
-  });
-  document.getElementById('presPrevBtn').addEventListener('click', function() {
-    if (state.selectedVerseIndex > 0) { state.selectedVerseIndex--; renderPresentationSlide(); }
-  });
-  document.getElementById('presBgColor').addEventListener('input', function(e) { document.getElementById('presentationOverlay').style.backgroundColor = e.target.value; });
-  document.getElementById('presTextColor').addEventListener('input', function(e) { document.getElementById('presentationOverlay').style.color = e.target.value; });
-  document.getElementById('presFontUp').addEventListener('click', function() { state.presFontSize = Math.min(76, state.presFontSize + 4); renderPresentationSlide(); });
-  document.getElementById('presFontDown').addEventListener('click', function() { state.presFontSize = Math.max(24, state.presFontSize - 4); renderPresentationSlide(); });
-
-  document.addEventListener('keydown', function(e) {
-    const overlay = document.getElementById('presentationOverlay');
-    if (overlay.classList.contains('hidden')) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); document.getElementById('presNextBtn').click(); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); document.getElementById('presPrevBtn').click(); }
-    else if (e.key === 'Escape') { exitPresentation(); }
-  });
+  document.getElementById('fontIncreaseBtn').addEventListener('click', function() { state.fontSize = Math.min(36, state.fontSize + 2); document.documentElement.style.setProperty('--reader-size', state.fontSize + 'px'); });
+  document.getElementById('fontDecreaseBtn').addEventListener('click', function() { state.fontSize = Math.max(15, state.fontSize - 2); document.documentElement.style.setProperty('--reader-size', state.fontSize + 'px'); });
+  document.getElementById('themeToggleBtn').addEventListener('click', function(e) { document.body.classList.toggle('dark-theme'); e.currentTarget.textContent = document.body.classList.contains('dark-theme') ? '☀️' : '🌙'; });
+  document.getElementById('openMapBtn').addEventListener('click', function() { document.getElementById('mapModal').classList.remove('hidden'); });
+  document.getElementById('closeMapBtn').addEventListener('click', function() { document.getElementById('mapModal').classList.add('hidden'); });
+  document.getElementById('presentationBtn').addEventListener('click', function() { document.getElementById('presentationOverlay').classList.remove('hidden'); });
+  document.getElementById('exitPresentationBtn').addEventListener('click', function() { document.getElementById('presentationOverlay').classList.add('hidden'); });
 }
