@@ -18,18 +18,18 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">✦</div>
         <div class="brand-text">
-          <span class="brand-title">مشكاة الكتاب المقدس v3</span>
-          <span class="brand-sub">عربي • عبري (OT) • يوناني (LXX + NT) • إنجليزي • تفاسير</span>
+          <span class="brand-title">مشكاة الكتاب المقدس</span>
+          <span class="brand-sub">عربي • عبري (OT) • يوناني (NT) • إنجليزي</span>
         </div>
       </div>
 
       <div class="selectors-bar">
         <div class="select-wrap">
-          <label for="translationA">النص الأساسي</label>
+          <label for="translationA">النص</label>
           <select id="translationA"></select>
         </div>
         <div class="select-wrap hidden" id="wrapTransB">
-          <label for="translationB">نص المقارنة</label>
+          <label for="translationB">مقارنة</label>
           <select id="translationB"></select>
         </div>
         <div class="select-wrap">
@@ -44,7 +44,7 @@
 
       <div class="tools-bar">
         <div class="search-box">
-          <input type="search" id="searchInput" placeholder="بحث في الإصحاح..." aria-label="بحث في الإصحاح" />
+          <input type="search" id="searchInput" placeholder="بحث..." aria-label="بحث في الإصحاح" />
         </div>
         <div class="icon-group">
           <button type="button" id="diacriticsToggleBtn" class="icon-btn active" title="إظهار/إخفاء التشكيل العربي">تشكيل</button>
@@ -146,10 +146,12 @@
   <div id="presentationOverlay" class="presentation-overlay hidden" role="dialog" aria-modal="true" aria-label="وضع العرض التقديمي">
     <div class="pres-top-bar">
       <div class="pres-controls-custom">
+        <span id="presDisplayModeBadge" class="pres-display-badge">🖥️ عرض كامل (Fullscreen)</span>
         <label>الخلفية <input type="color" id="presBgColor" value="#0b1324"></label>
         <label>النص <input type="color" id="presTextColor" value="#f8fafc"></label>
         <button type="button" id="presFontDown" class="btn-pres">A-</button>
         <button type="button" id="presFontUp" class="btn-pres">A+</button>
+        <button type="button" id="presDualScreenBtn" class="btn-pres">📺 شاشة مزدوجة</button>
       </div>
       <span id="presSlideCounter" class="pres-counter">1 / 1</span>
       <button type="button" id="exitPresentationBtn" class="btn-pres btn-danger">خروج (ESC)</button>
