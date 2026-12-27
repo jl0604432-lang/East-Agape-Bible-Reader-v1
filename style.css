@@ -31,7 +31,6 @@ body {
   overflow-x: hidden;
 }
 
-/* الشريط العلوي */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -77,7 +76,6 @@ select, input[type="text"] {
 .btn-primary { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
 .btn-primary:hover { background-color: var(--primary-hover); color: #fff; }
 
-/* منطقة القراءة */
 .main-container {
   display: flex;
   height: calc(100vh - 65px);
@@ -91,7 +89,7 @@ select, input[type="text"] {
   overflow-y: auto;
 }
 
-.reader-grid.single-mode { grid-template-columns: 1fr; max-width: 900px; margin: 0 auto; }
+.reader-grid.single-mode { grid-template-columns: 1fr; max-width: 900px; margin: 0 auto; width: 100%; }
 .reader-grid.parallel-mode { grid-template-columns: 1fr 1fr; }
 
 .bible-column {
@@ -136,9 +134,9 @@ select, input[type="text"] {
   margin: 0 5px;
 }
 
-/* شريط أدوات الآية عند الضغط عليها */
 .verse-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
   padding-top: 6px;
@@ -147,18 +145,18 @@ select, input[type="text"] {
 
 .verse-action-btn {
   font-size: 12px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border-radius: 4px;
   border: 1px solid var(--border-color);
   background: var(--surface-color);
   color: var(--text-color);
   cursor: pointer;
+  font-family: 'Cairo', sans-serif;
 }
 .verse-action-btn:hover { background: var(--primary-color); color: #fff; }
 
-/* اللوحة الجانبية (التفسير والقاموس) */
 .side-panel {
-  width: 380px;
+  width: 390px;
   background: var(--surface-color);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -186,7 +184,6 @@ select, input[type="text"] {
 }
 .lexicon-orig { font-size: 24px; font-weight: bold; color: var(--primary-color); }
 
-/* النوافذ المنبثقة (الخرائط) */
 .modal {
   position: fixed;
   inset: 0;
@@ -216,7 +213,6 @@ select, input[type="text"] {
 .locations-list { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
 .loc-badge { background: var(--primary-color); color: #fff; padding: 4px 10px; border-radius: 20px; font-size: 13px; cursor: pointer; }
 
-/* وضع العرض الكامل (البوربوينت) */
 .presentation-overlay {
   position: fixed;
   inset: 0;
