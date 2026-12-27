@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
   <title>مشكاة الكتاب المقدس v3 — نصوص أصلية، مقارنة، وتفاسير كالفينية وإنجيلية</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans+Hebrew:wght@400;600;700&family=Noto+Serif+Greek:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +16,7 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark">✦</div>
+        <div class="brand-mark" aria-hidden="true">✦</div>
         <div class="brand-text">
           <span class="brand-title">مشكاة الكتاب المقدس v3</span>
           <span class="brand-sub">عربي • عبري (OT) • يوناني (LXX + NT) • إنجليزي • تفاسير</span>
@@ -60,7 +63,7 @@
         <button type="button" id="openMapBtn" class="pill-btn">🗺️ الأطلس الكتابي</button>
       </div>
       <div class="subbar-actions">
-        <span id="proxyBadge" class="status-badge" title="إعداد الأداة الوسيطة للربط">🌐 اتصال مباشر + وسيط</span>
+        <span id="proxyBadge" class="status-badge" title="إعداد الأداة الوسيطة للربط">🌐 مباشر + وسيط تلقائي</span>
         <button type="button" id="proxyConfigBtn" class="pill-btn">⚙️ وسيط الربط</button>
         <button type="button" id="presentationBtn" class="cta-btn">🖥️ عرض تقديمي</button>
       </div>
@@ -72,7 +75,7 @@
           <div class="card-head">
             <div class="card-head-main">
               <span id="langChipA" class="lang-chip lang-ar">AR</span>
-              <div>
+              <div class="card-head-text">
                 <h2 id="headerA" class="card-title">جاري التحميل...</h2>
                 <p id="metaA" class="card-meta"></p>
               </div>
@@ -85,7 +88,7 @@
           <div class="card-head">
             <div class="card-head-main">
               <span id="langChipB" class="lang-chip lang-gr">GR</span>
-              <div>
+              <div class="card-head-text">
                 <h2 id="headerB" class="card-title">نص المقارنة</h2>
                 <p id="metaB" class="card-meta"></p>
               </div>
@@ -113,7 +116,7 @@
   </div>
 
   <div id="proxyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="proxyModalTitle">
-    <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-card modal-sm">
       <div class="modal-head">
         <h3 id="proxyModalTitle">⚙️ إعداد الأداة الوسيطة (Proxy)</h3>
         <button type="button" id="closeProxyBtn" class="close-btn" aria-label="إغلاق">✕</button>
@@ -121,8 +124,8 @@
       <p class="source-note" style="margin-bottom: 10px;">
         يستخدم القارئ سلسلة وسطاء تلقائية (AllOrigins / CorsProxy / CodeTabs) عند تعذر الاتصال المباشر. يمكنك أيضاً إدخال رابط Cloudflare Worker خاص بك:
       </p>
-      <input type="url" id="customProxyInput" placeholder="https://your-worker.workers.dev/?url=" style="width:100%; height:38px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); margin-bottom:12px;" />
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <input type="url" id="customProxyInput" placeholder="https://your-worker.workers.dev/?url=" class="modal-input" />
+      <div class="modal-actions">
         <button type="button" id="clearProxyBtn" class="pill-btn">إعادة الضبط</button>
         <button type="button" id="saveProxyBtn" class="cta-btn">حفظ وإعادة التحميل</button>
       </div>
@@ -140,7 +143,7 @@
     </div>
   </div>
 
-  <div id="presentationOverlay" class="presentation-overlay hidden">
+  <div id="presentationOverlay" class="presentation-overlay hidden" role="dialog" aria-modal="true" aria-label="وضع العرض التقديمي">
     <div class="pres-top-bar">
       <div class="pres-controls-custom">
         <label>الخلفية <input type="color" id="presBgColor" value="#0b1324"></label>
