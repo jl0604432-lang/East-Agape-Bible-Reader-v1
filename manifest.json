@@ -1,4 +1,8 @@
 {
+  "name": "مشكاة الكتاب المقدس — East Agape Bible Reader",
+  "short_name": "مشكاة الكتاب المقدس",
+  "start_url": "./index.html",
+  "display": "standalone",
   "study_bibles": [
     {
       "id": "helloao_esv_study",
@@ -13,7 +17,7 @@
       "label": "Matthew Henry Commentary (EN)"
     },
     {
-      "id": "calvin-commentaries",
+      "id": "calvin-archive",
       "lang": "en",
       "tradition": "calvinist",
       "label": "John Calvin Commentaries (CCEL / Archive)"
@@ -39,7 +43,7 @@
       "label": "مكتبة عربية إنجيلية (commentaries/ar.json)"
     },
     {
-      "id": "ar_ccel_archive",
+      "id": "ar_open_index",
       "lang": "ar",
       "tradition": "evangelical",
       "label": "فهرس مراجع عربية مفتوحة (Internet Archive / GitHub)"
