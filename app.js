@@ -171,6 +171,14 @@ const BIBLICAL_LOCATIONS = [
   { nameAr: "جنة عدن (بلاد ما بين النهرين)", nameEn: "Mesopotamia / Eden", lat: 31.0000, lng: 47.4000, keywords: ["عدن", "الفرات", "دجلة", "Eden", "Euphrates"] }
 ];
 
+const FALLBACK_GEN_1 = [
+  { verse: 1, text: "فِي الْبَدْءِ خَلَقَ اللَّهُ السَّمَاوَاتِ وَالأَرْضَ." },
+  { verse: 2, text: "وَكَانَتِ الأَرْضُ خَرِبَةً وَخَالِيَةً، وَعَلَى وَجْهِ الْغَمْرِ ظُلْمَةٌ، وَرُوحُ اللَّهِ يَرِفُّ عَلَى وَجْهِ الْمِيَاهِ." },
+  { verse: 3, text: "وَقَالَ اللَّهُ: «لِيَكُنْ نُورٌ» فكانَ نُورٌ." },
+  { verse: 4, text: "وَرَأَى اللَّهُ النُّورَ أَنَّهُ حَسَنٌ. وَفَصَلَ اللَّهُ بَيْنَ النُّورِ وَالظُّلْمَةِ." },
+  { verse: 5, text: "وَدَعَا اللَّهُ النُّورَ نَهَاراً، وَالظُّلْمَةُ دَعَاهَا لَيْلاً. وَكَانَ مَسَاءٌ وَكَانَ صَبَاحٌ يَوْماً وَاحِداً." }
+];
+
 document.addEventListener('DOMContentLoaded', async function() {
   populateBooks();
   populateChapters();
@@ -260,11 +268,11 @@ function populateCommentarySources() {
   sel.value = state.commentarySource;
 }
 
-async function fetchJsonSafe(url, timeoutMs = 9000) {
+async function fetchJsonSafe(url, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(function() { controller.abort(); }, timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const txt = (await res.text()).replace(/^\uFEFF/, '');
     return JSON.parse(txt);
@@ -367,6 +375,11 @@ async function fetchChapterVerses(transId, bookId, chapterNum) {
     } catch (e) { errors.push(e.message); }
   }
 
+  // مسار احتياطي أخير لتكوين 1 عند انقطاع الشبكة بالكامل
+  if (transObj.id === 'ar_svd' && bookId === 1 && chapterNum === 1) {
+    return FALLBACK_GEN_1;
+  }
+
   throw new Error('تعذر جلب الإصحاح من المصادر المفتوحة (' + (errors[0] || 'غير متاح') + ')');
 }
 
@@ -406,7 +419,9 @@ async function loadChapterData() {
       }
     }
   } catch (err) {
-    versesAEl.innerHTML = '<div class="error-box">⚠️ ' + escapeHtml(err.message) + '</div>';
+    versesAEl.innerHTML = '<div class="error-box">⚠️ ' + escapeHtml(err.message) + ' <button type="button" class="verse-action-btn" id="retryLoadBtn">إعادة المحاولة</button></div>';
+    const retry = document.getElementById('retryLoadBtn');
+    if (retry) retry.addEventListener('click', loadChapterData);
   }
 }
 
