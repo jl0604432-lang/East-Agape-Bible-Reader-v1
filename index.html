@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenScripture Study — Biblical Study & Research App</title>
+  <meta name="description" content="Open-source multilingual Biblical study, parallel comparison, Strong's lexicon, GIS maps, commentaries, and presentation mode." />
+
+  <!-- Fonts: Arabic (Amiri / Cairo) & Latin Serif/Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet GIS CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top Application Header -->
+  <header class="app-header" id="appHeader">
+    <div class="header-brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        <line x1="12" y1="6" x2="12" y2="14" />
+        <line x1="8.5" y1="9.5" x2="15.5" y2="9.5" />
+      </svg>
+      <div>
+        <h1>OpenScripture Study</h1>
+        <span class="brand-sub">Biblical Research & Presentation Suite</span>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <div class="search-box">
+        <input type="search" id="searchInput" placeholder="Search chapter or book... / بحث" aria-label="Search Scripture" />
+        <button id="searchClearBtn" class="btn-icon" title="Clear Search" hidden>&times;</button>
+      </div>
+
+      <button id="toggleParallelBtn" class="btn btn-outline" aria-pressed="false" title="Toggle Parallel Comparison">
+        Parallel View
+      </button>
+      <button id="togglePanelBtn" class="btn btn-outline" aria-expanded="true" title="Toggle Study Drawer">
+        Study Panel
+      </button>
+      <button id="enterPresentBtn" class="btn btn-primary" title="Enter Fullscreen Presentation Mode">
+        Present
+      </button>
+      <button id="themeToggleBtn" class="btn-icon" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+        ◐
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation & Selection Bar -->
+  <nav class="nav-bar" id="navBar" aria-label="Scripture Navigation">
+    <div class="nav-group">
+      <label for="primaryTransSelect">Primary</label>
+      <select id="primaryTransSelect"></select>
+    </div>
+
+    <div class="nav-group parallel-only" id="secondaryTransGroup" hidden>
+      <label for="secondaryTransSelect">Parallel</label>
+      <select id="secondaryTransSelect"></select>
+    </div>
+
+    <div class="nav-group">
+      <label for="bookSelect">Book</label>
+      <select id="bookSelect"></select>
+    </div>
+
+    <div class="nav-group">
+      <label for="chapterSelect">Chapter</label>
+      <select id="chapterSelect"></select>
+    </div>
+
+    <div class="nav-steppers">
+      <button id="prevChapterBtn" class="btn btn-sm btn-outline" title="Previous Chapter">&larr; Prev</button>
+      <button id="nextChapterBtn" class="btn btn-sm btn-outline" title="Next Chapter">Next &rarr;</button>
+    </div>
+
+    <div class="nav-status" id="statusBadge" aria-live="polite">Ready</div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="workspace" id="workspace">
+    <!-- Scripture Reading Area -->
+    <section class="reader-section" id="readerSection">
+      <div class="reader-columns" id="readerColumns">
+        <!-- Primary Column -->
+        <article class="scripture-column" id="primaryColumn" dir="ltr">
+          <div class="column-header">
+            <h2 id="primaryTitle">Loading...</h2>
+            <span class="column-badge" id="primaryBadge">arabicsv</span>
+          </div>
+          <div class="verses-container" id="primaryVerses"></div>
+        </article>
+
+        <!-- Secondary Parallel Column -->
+        <article class="scripture-column parallel-only" id="secondaryColumn" dir="ltr" hidden>
+          <div class="column-header">
+            <h2 id="secondaryTitle">Loading...</h2>
+            <span class="column-badge" id="secondaryBadge">kjv</span>
+          </div>
+          <div class="verses-container" id="secondaryVerses"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Collapsible Side Study Panel -->
+    <aside class="study-drawer" id="studyDrawer" aria-label="Study Tools">
+      <div class="drawer-tabs" role="tablist">
+        <button class="tab-btn active" role="tab" data-tab="lexiconTab" aria-selected="true">Lexicon</button>
+        <button class="tab-btn" role="tab" data-tab="mapTab" aria-selected="false">GIS Map</button>
+        <button class="tab-btn" role="tab" data-tab="commentaryTab" aria-selected="false">Study Notes / التفسير والدراسة</button>
+      </div>
+
+      <!-- Tab 1: Original Languages & Strong's Lexicon -->
+      <div class="tab-panel active" id="lexiconTab" role="tabpanel">
+        <div class="panel-header">
+          <h3>Strong's Hebrew & Greek Lexicon</h3>
+          <p class="panel-hint">Click any verse, then select a word or Strong's ID to inspect its root, transliteration, and definition.</p>
+        </div>
+        <div class="lexicon-search">
+          <input type="text" id="strongsInput" placeholder="Enter ID (e.g. H7225 or G3056)" />
+          <button id="lookupStrongBtn" class="btn btn-sm btn-primary">Lookup</button>
+        </div>
+        <div id="verseWordsBar" class="verse-words-bar"></div>
+        <div id="lexiconResult" class="lexicon-card empty-state">
+          Select a verse and click <strong>Word Study</strong> or look up a Strong's number above.
+        </div>
+      </div>
+
+      <!-- Tab 2: Interactive Biblical Map -->
+      <div class="tab-panel" id="mapTab" role="tabpanel" hidden>
+        <div class="panel-header">
+          <h3>Biblical Locations (OpenBible GIS)</h3>
+          <p class="panel-hint">Locations detected in the active chapter are pinned automatically.</p>
+        </div>
+        <div id="biblicalMap" class="map-container"></div>
+        <div id="mapLocationsList" class="locations-list"></div>
+      </div>
+
+      <!-- Tab 3: Study Notes & Commentaries -->
+      <div class="tab-panel" id="commentaryTab" role="tabpanel" hidden>
+        <div class="panel-header">
+          <h3>Study Notes / التفسير والدراسة</h3>
+          <div class="commentary-controls">
+            <select id="commentarySelect" aria-label="Select Commentary Source"></select>
+          </div>
+        </div>
+        <div id="commentaryContent" class="commentary-body empty-state">
+          Loading public-domain commentary sources...
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Floating Verse Action Toolbar -->
+  <div class="verse-toolbar" id="verseToolbar" hidden role="toolbar" aria-label="Verse actions">
+    <span class="toolbar-ref" id="toolbarRef">Gen 1:1</span>
+    <button class="btn-tool" data-action="copy">Copy</button>
+    <button class="btn-tool" data-action="share">Share</button>
+    <button class="btn-tool" data-action="lexicon">Word Study</button>
+    <button class="btn-tool" data-action="commentary">Commentary</button>
+    <button class="btn-tool" data-action="present">Present Verse</button>
+    <button class="btn-tool btn-close-tool" data-action="close" aria-label="Close toolbar">&times;</button>
+  </div>
+
+  <!-- Fullscreen PowerPoint-Style Presentation Overlay -->
+  <div class="presentation-overlay" id="presentationOverlay" hidden>
+    <div class="present-top-bar">
+      <div class="present-ref" id="presentRef">Genesis 1:1</div>
+      <div class="present-controls">
+        <button id="togglePresentSettings" class="btn btn-sm btn-ghost">Customize</button>
+        <button id="exitPresentBtn" class="btn btn-sm btn-ghost">Exit (ESC)</button>
+      </div>
+    </div>
+
+    <!-- Live Customization Panel -->
+    <div class="present-settings" id="presentSettings" hidden>
+      <div class="setting-item">
+        <label for="slideBgColor">Background</label>
+        <input type="color" id="slideBgColor" value="#0f172a" />
+      </div>
+      <div class="setting-item">
+        <label for="slideTextColor">Text Color</label>
+        <input type="color" id="slideTextColor" value="#f8fafc" />
+      </div>
+      <div class="setting-item">
+        <label for="slideFontFamily">Font Family</label>
+        <select id="slideFontFamily">
+          <option value="'Amiri', serif">Amiri (Arabic / Classical)</option>
+          <option value="'Crimson Pro', serif">Crimson Pro (Serif)</option>
+          <option value="'Cairo', sans-serif">Cairo (Arabic Modern)</option>
+          <option value="'Inter', sans-serif">Inter (Clean Sans)</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label for="slideFontSize">Font Size (<span id="slideFontSizeVal">42</span>px)</label>
+        <input type="range" id="slideFontSize" min="22" max="80" value="42" />
+      </div>
+    </div>
+
+    <!-- Slide Canvas -->
+    <div class="present-stage" id="presentStage">
+      <div class="slide-content" id="slideContent">
+        <div class="slide-pane" id="slidePrimaryPane"></div>
+        <div class="slide-pane" id="slideSecondaryPane" hidden></div>
+      </div>
+    </div>
+
+    <!-- Navigation Controls -->
+    <div class="present-bottom-bar">
+      <button id="slidePrevBtn" class="present-nav-btn" aria-label="Previous Slide">&larr;</button>
+      <div class="present-counter" id="presentCounter">1 / 31</div>
+      <button id="slideNextBtn" class="present-nav-btn" aria-label="Next Slide">&rarr;</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Leaflet GIS JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Main App Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
