@@ -19,7 +19,8 @@ const state = {
   commentaryCache: null,
   commentaryLang: 'ar',
   commentarySource: 'ar_svd_notes',
-  customProxy: ''
+  customProxy: '',
+  loadToken: 0
 };
 
 let audienceWin = null;
@@ -60,7 +61,6 @@ const COMMENTARY_SOURCES = [
   { id: 'calvin-archive', lang: 'en', label: 'John Calvin Commentaries — Reformed / Calvinist (EN)' }
 ];
 
-/* قاموس لغوي مختصر للكلمات الأصلية الشائعة (عبري / يوناني -> نطق صوتي + معنى عربي) */
 const LEXICON_DICT = {
   'בְּרֵאשִׁית': { translit: 'بِـرِيشِيت (Bərēʾšîṯ)', gloss: 'في البدء / في البداية' },
   'בראשית': { translit: 'بِـرِيشِيت (Bərēʾšîṯ)', gloss: 'في البدء' },
@@ -223,18 +223,18 @@ function escapeHtml(str) {
 }
 
 function escapeRegex(str) {
-  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return String(str || '').replace(/[.*+?^${}()|[\]\]/g, '\$&');
 }
 
 function stripArabicDiacritics(str) {
-  return String(str || '').replace(/[\u064B-\u065F\u0670]/g, '');
+  return String(str || '').replace(/[ً-ٰٟ]/g, '');
 }
 
 function buildArabicFlexibleRegex(query) {
   const clean = stripArabicDiacritics(String(query || '').trim());
   if (!clean) return null;
   const pattern = clean.split('').map(function(ch) {
-    return escapeRegex(ch) + '[\\u064B-\\u065F\\u0670]*';
+    return escapeRegex(ch) + '[\u064B-\u065F\u0670]*';
   }).join('');
   return new RegExp('(' + pattern + ')', 'gi');
 }
@@ -297,11 +297,20 @@ function resolveLocalUrl(relPath) {
   }
 }
 
+function isTrustedRemoteUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (_) {
+    return false;
+  }
+}
+
 async function fetchTextWithProxy(url, timeoutMs = 8500) {
   const isLocal = url.startsWith('./') || url.startsWith('/') || url.startsWith(window.location.origin);
   const candidates = [url];
   if (!isLocal) {
-    if (state.customProxy) {
+    if (state.customProxy && isTrustedRemoteUrl(state.customProxy)) {
       candidates.push(state.customProxy.endsWith('=') ? (state.customProxy + encodeURIComponent(url)) : (state.customProxy + url));
     }
     PROXY_TEMPLATES.forEach(function(fn) { candidates.push(fn(url)); });
@@ -314,7 +323,7 @@ async function fetchTextWithProxy(url, timeoutMs = 8500) {
     try {
       const res = await fetch(candidate, { signal: controller.signal, cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      return (await res.text()).replace(/^\uFEFF/, '');
+      return (await res.text()).replace(/^﻿/, '');
     } catch (e) {
       lastErr = e;
     } finally {
@@ -329,7 +338,7 @@ async function fetchJsonSafe(url, timeoutMs = 8500) {
   return JSON.parse(txt);
 }
 
-/* 1. إصلاح محمّل التفاسير العربية (commentaries/ar.json) مع التحقق من المفاتيح والسجلات */
+/* 1. محمّل التفاسير العربية commentaries/ar.json مع التحقق من المفاتيح والسجلات */
 async function loadArabicCustomCommentary(bookObj, chapterNum, verseNum) {
   const pathCandidates = ['./commentaries/ar.json', resolveLocalUrl('./commentaries/ar.json')];
   let data = state.commentaryCache;
@@ -343,7 +352,7 @@ async function loadArabicCustomCommentary(bookObj, chapterNum, verseNum) {
           console.error('[CommentaryLoader] Failed fetching ' + p + ' -> HTTP ' + res.status);
           continue;
         }
-        const rawText = (await res.text()).replace(/^\uFEFF/, '');
+        const rawText = (await res.text()).replace(/^﻿/, '');
         loaded = JSON.parse(rawText);
         break;
       } catch (err) {
@@ -352,7 +361,7 @@ async function loadArabicCustomCommentary(bookObj, chapterNum, verseNum) {
     }
 
     if (!loaded || typeof loaded !== 'object') {
-      console.error('[CommentaryLoader] Unable to load valid JSON from commentaries/ar.json');
+      console.error('[CommentaryLoader] Invalid or missing JSON in commentaries/ar.json');
       throw new Error('تعذر قراءة أو تحليل الملف المحلي commentaries/ar.json.');
     }
     state.commentaryCache = loaded;
@@ -379,7 +388,7 @@ async function loadArabicCustomCommentary(bookObj, chapterNum, verseNum) {
     }
   }
 
-  console.error('[CommentaryLoader] Missing commentary key for:', {
+  console.error('[CommentaryLoader] No matching key found in commentaries/ar.json:', {
     bookId: bookObj.id,
     bookCode: bookObj.code,
     chapter: chapterNum,
@@ -458,6 +467,7 @@ async function fetchChapterVerses(transId, bookId, chapterNum) {
 }
 
 async function loadChapterData() {
+  const token = ++state.loadToken;
   const versesAEl = document.getElementById('versesA');
   const versesBEl = document.getElementById('versesB');
   const bookObj = getBook(state.book);
@@ -468,12 +478,15 @@ async function loadChapterData() {
   versesAEl.innerHTML = '<div class="info-card">⏳ جاري تحميل النص الكتابي...</div>';
 
   try {
-    state.versesDataA = await fetchChapterVerses(state.transA, state.book, state.chapter);
+    const versesA = await fetchChapterVerses(state.transA, state.book, state.chapter);
+    if (token !== state.loadToken) return;
+    state.versesDataA = versesA;
     if (state.selectedVerseIndex >= state.versesDataA.length) state.selectedVerseIndex = 0;
     document.getElementById('headerA').textContent = transA.name;
     document.getElementById('metaA').textContent = (transA.dir === 'rtl' ? bookObj.ar : bookObj.en) + ' • إصحاح ' + state.chapter + ' (' + state.versesDataA.length + ' آية)';
     renderVerses(versesAEl, state.versesDataA, state.transA, searchQuery);
   } catch (err) {
+    if (token !== state.loadToken) return;
     state.versesDataA = [];
     document.getElementById('headerA').textContent = transA.name;
     document.getElementById('metaA').textContent = 'غير متاح لهذا السفر';
@@ -487,11 +500,14 @@ async function loadChapterData() {
     applyLangChip(document.getElementById('langChipB'), transB);
     versesBEl.innerHTML = '<div class="info-card">⏳ جاري تحميل نص المقارنة...</div>';
     try {
-      state.versesDataB = await fetchChapterVerses(state.transB, state.book, state.chapter);
+      const versesB = await fetchChapterVerses(state.transB, state.book, state.chapter);
+      if (token !== state.loadToken) return;
+      state.versesDataB = versesB;
       document.getElementById('headerB').textContent = transB.name;
       document.getElementById('metaB').textContent = (transB.dir === 'rtl' ? bookObj.ar : bookObj.en) + ' • إصحاح ' + state.chapter + ' (' + state.versesDataB.length + ' آية)';
       renderVerses(versesBEl, state.versesDataB, state.transB, searchQuery);
     } catch (errB) {
+      if (token !== state.loadToken) return;
       state.versesDataB = [];
       document.getElementById('headerB').textContent = transB.name;
       document.getElementById('metaB').textContent = 'غير متاح لهذا السفر';
@@ -554,7 +570,7 @@ function buildPhoneticPronunciation(cleanWord, isOT) {
     return LEXICON_DICT[cleanWord].translit;
   }
   if (isOT) {
-    const stripped = cleanWord.replace(/[\u0591-\u05C7]/g, '');
+    const stripped = cleanWord.replace(/[֑-ׇ]/g, '');
     if (LEXICON_DICT[stripped] && LEXICON_DICT[stripped].translit) {
       return LEXICON_DICT[stripped].translit;
     }
@@ -562,9 +578,9 @@ function buildPhoneticPronunciation(cleanWord, isOT) {
     for (let i = 0; i < cleanWord.length; i++) {
       const ch = cleanWord[i];
       const next = cleanWord[i + 1] || '';
-      if ([\u0591-\u05C7].includes(ch)) continue;
-      if (next === '\u05BC' && HEBREW_PHONETIC_MAP[ch + '\u05BC']) {
-        out += HEBREW_PHONETIC_MAP[ch + '\u05BC'];
+      if (/[֑-ׇ]/.test(ch)) continue;
+      if (next === 'ּ' && HEBREW_PHONETIC_MAP[ch + 'ּ']) {
+        out += HEBREW_PHONETIC_MAP[ch + 'ּ'];
         i++;
       } else if (HEBREW_PHONETIC_MAP[ch]) {
         out += HEBREW_PHONETIC_MAP[ch];
@@ -589,7 +605,7 @@ function buildArabicGloss(cleanWord, isOT) {
   if (LEXICON_DICT[cleanWord] && LEXICON_DICT[cleanWord].gloss) {
     return LEXICON_DICT[cleanWord].gloss;
   }
-  const stripped = cleanWord.replace(/[\u0591-\u05C7]/g, '').toLowerCase();
+  const stripped = cleanWord.replace(/[֑-ׇ]/g, '').toLowerCase();
   if (LEXICON_DICT[stripped] && LEXICON_DICT[stripped].gloss) {
     return LEXICON_DICT[stripped].gloss;
   }
@@ -671,7 +687,7 @@ async function openStudyNotes() {
             '<p style="margin-top:6px;">' + escapeHtml(found.text) + '</p>' +
           '</div>';
       } else {
-        body.innerHTML = '<div class="info-card">لا يوجد إدخال مسجل لهذا الإصحاح/الآية بعد في <code>commentaries/ar.json</code>. راجع وحدة التحكم (Console) لتفاصيل المفاتيح المفحوصة.</div>';
+        body.innerHTML = '<div class="info-card">لا يوجد تفسير مسجل في <code>commentaries/ar.json</code> للآية ' + vNum + ' من ' + escapeHtml(bookObj.ar) + ' ' + state.chapter + ' حالياً.</div>';
       }
       return;
     } catch (err) {
@@ -685,7 +701,7 @@ async function openStudyNotes() {
       '<div class="info-card"><strong>فهرس التفاسير العربية المفتوحة (GitHub / Archive):</strong><br>' +
       '• <a href="https://archive.org/search?query=arabic+bible+commentary" target="_blank" rel="noopener">Internet Archive — تفاسير عربية مفتوحة</a><br>' +
       '• <a href="https://github.com/topics/arabic-bible" target="_blank" rel="noopener">GitHub — مستودعات عربية مفتوحة</a><br>' +
-      '<div class="source-note">يمكنك ربط ملفات JSON محلية داخل مجلد <code>commentaries/</code>.</div></div>';
+      '<div class="source-note">يمكنك إضافة مدخلات جديدة داخل الملف المحلي <code>commentaries/ar.json</code>.</div></div>';
     return;
   }
 
@@ -759,7 +775,11 @@ function openMapModal() {
   }, 80);
 }
 
-/* 2. العرض التقديمي: ملء الشاشة (Fullscreen API) + شاشة مزدوجة (Window Management API + Popup) + تكديس المقارنة عمودياً */
+/* 2. العرض التقديمي: Fullscreen API + شاشة مزدوجة + تكديس المقارنة عمودياً */
+function isValidHexColor(c) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(c || ''));
+}
+
 function buildSlidePayload() {
   const total = state.versesDataA.length;
   const idx = Math.max(0, Math.min(total - 1, state.selectedVerseIndex));
@@ -795,9 +815,9 @@ function buildSlidePayload() {
     total: total,
     verseNum: vA ? vA.verse : (idx + 1),
     refText: bookObj.ar + ' (' + bookObj.en + ') ' + state.chapter + ':' + (vA ? vA.verse : (idx + 1)),
-    fontSize: state.presFontSize,
-    bgColor: state.presBgColor,
-    textColor: state.presTextColor,
+    fontSize: Number(state.presFontSize) || 42,
+    bgColor: isValidHexColor(state.presBgColor) ? state.presBgColor : '#0b1324',
+    textColor: isValidHexColor(state.presTextColor) ? state.presTextColor : '#f8fafc',
     isParallel: Boolean(arabicRow && comparedRow),
     singleRow: { text: textA, dir: tA.dir, lang: tA.lang, label: tA.name },
     arabicRow: arabicRow,
@@ -823,9 +843,9 @@ function buildAudienceHtml(payload) {
 
   return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>عرض الجمهور — مشكاة الكتاب المقدس</title>' +
     '<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans+Hebrew:wght@400;700&family=Noto+Serif+Greek:wght@400;700&display=swap" rel="stylesheet">' +
-    '<style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:36px 5%;background:' + escapeHtml(payload.bgColor) + ';color:' + escapeHtml(payload.textColor) + ';font-family:\'Cairo\',sans-serif;text-align:center;transition:background .2s,color .2s}.stage{width:100%;max-width:1200px;font-size:' + Number(payload.fontSize) + 'px;line-height:1.7}.slide-stack{display:flex;flex-direction:column;gap:24px}.row-ar{padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,.2);font-family:\'Amiri\',serif;font-weight:700}.row-cmp{opacity:.95}.row-label{display:block;font-family:\'Cairo\',sans-serif;font-size:14px;color:#93c5fd;margin-bottom:6px;text-align:start}[lang="he"]{font-family:\'Noto Sans Hebrew\',serif}[lang="el"]{font-family:\'Noto Serif Greek\',serif}[lang="en"]{font-family:\'Merriweather\',serif}.ref{margin-top:26px;font-size:0.48em;color:#60a5fa;font-weight:800}</style>' +
+    '<style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:36px 5%;background:' + escapeHtml(payload.bgColor) + ';color:' + escapeHtml(payload.textColor) + ';font-family:'Cairo',sans-serif;text-align:center;transition:background .2s,color .2s}.stage{width:100%;max-width:1200px;font-size:' + Number(payload.fontSize) + 'px;line-height:1.7}.slide-stack{display:flex;flex-direction:column;gap:24px}.row-ar{padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,.2);font-family:'Amiri',serif;font-weight:700}.row-cmp{opacity:.95}.row-label{display:block;font-family:'Cairo',sans-serif;font-size:14px;color:#93c5fd;margin-bottom:6px;text-align:start}[lang="he"]{font-family:'Noto Sans Hebrew',serif}[lang="el"]{font-family:'Noto Serif Greek',serif}[lang="en"]{font-family:'Merriweather',serif}.ref{margin-top:26px;font-size:0.48em;color:#60a5fa;font-weight:800}</style>' +
     '</head><body><main class="stage" id="stage">' + bodyInner + '<div class="ref">' + escapeHtml(payload.refText) + '</div></main>' +
-    '<script>window.addEventListener("message",function(e){if(!e.data)return;if(e.data.type==="SLIDE_CLOSE")window.close();if(e.data.type==="SLIDE_UPDATE"){const p=e.data.payload;document.body.style.background=p.bgColor;document.body.style.color=p.textColor;const st=document.getElementById("stage");st.style.fontSize=p.fontSize+"px";st.innerHTML=p.isParallel?(\'<div class="slide-stack"><div class="row-ar" dir="\'+p.arabicRow.dir+\'" lang="\'+p.arabicRow.lang+\'"><span class="row-label">\'+p.arabicRow.label+\'</span><div>\'+p.arabicRow.text+\'</div></div><div class="row-cmp" dir="\'+p.comparedRow.dir+\'" lang="\'+p.comparedRow.lang+\'"><span class="row-label">\'+p.comparedRow.label+\'</span><div>\'+p.comparedRow.text+\'</div></div></div>\'):(\'<div dir="\'+p.singleRow.dir+\'" lang="\'+p.singleRow.lang+\'">\'+p.singleRow.text+\'</div>\')+\'<div class="ref">\'+p.refText+\'</div>\';}});</script></body></html>';
+    '<script>function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}window.addEventListener("message",function(e){if(!e.data)return;if(e.data.type==="SLIDE_CLOSE")window.close();if(e.data.type==="SLIDE_UPDATE"){const p=e.data.payload;if(/^#[0-9a-fA-F]{6}$/.test(p.bgColor))document.body.style.background=p.bgColor;if(/^#[0-9a-fA-F]{6}$/.test(p.textColor))document.body.style.color=p.textColor;const st=document.getElementById("stage");st.style.fontSize=(Number(p.fontSize)||42)+"px";const refHtml='<div class="ref">'+esc(p.refText)+'</div>';st.innerHTML=p.isParallel?('<div class="slide-stack"><div class="row-ar" dir="'+esc(p.arabicRow.dir)+'" lang="'+esc(p.arabicRow.lang)+'"><span class="row-label">'+esc(p.arabicRow.label)+'</span><div>'+esc(p.arabicRow.text)+'</div></div><div class="row-cmp" dir="'+esc(p.comparedRow.dir)+'" lang="'+esc(p.comparedRow.lang)+'"><span class="row-label">'+esc(p.comparedRow.label)+'</span><div>'+esc(p.comparedRow.text)+'</div></div></div>'):('<div dir="'+esc(p.singleRow.dir)+'" lang="'+esc(p.singleRow.lang)+'">'+esc(p.singleRow.text)+'</div>');st.insertAdjacentHTML("beforeend",refHtml);}});</script></body></html>';
 }
 
 function syncAudienceWindow(payload) {
@@ -921,9 +941,9 @@ function renderPresentationSlide() {
 
   const overlay = document.getElementById('presentationOverlay');
   const slideEl = document.getElementById('presSlideContent');
-  overlay.style.background = state.presBgColor;
-  overlay.style.color = state.presTextColor;
-  slideEl.style.fontSize = state.presFontSize + 'px';
+  overlay.style.background = payload.bgColor;
+  overlay.style.color = payload.textColor;
+  slideEl.style.fontSize = payload.fontSize + 'px';
   document.getElementById('presSlideCounter').textContent = (payload.idx + 1) + ' / ' + payload.total;
 
   if (payload.isParallel) {
@@ -995,7 +1015,12 @@ function bindEvents() {
   });
   document.getElementById('closeProxyBtn').addEventListener('click', function() { document.getElementById('proxyModal').classList.add('hidden'); });
   document.getElementById('saveProxyBtn').addEventListener('click', function() {
-    state.customProxy = document.getElementById('customProxyInput').value.trim();
+    const val = document.getElementById('customProxyInput').value.trim();
+    if (val && !isTrustedRemoteUrl(val)) {
+      showToast('يرجى إدخال رابط http/https صحيح للوسيط');
+      return;
+    }
+    state.customProxy = val;
     try { localStorage.setItem('mishkat_custom_proxy', state.customProxy); } catch (_) {}
     state.chapterCache = {};
     updateProxyBadge();
@@ -1103,7 +1128,7 @@ function bindEvents() {
   document.addEventListener('fullscreenchange', function() {
     const presOpen = !document.getElementById('presentationOverlay').classList.contains('hidden');
     if (!document.fullscreenElement && presOpen) {
-      document.getElementById('presDisplayModeBadge').textContent = '🖥️ عرض نافذة (اضغط عرض تقديمي لملء الشاشة)';
+      document.getElementById('presDisplayModeBadge').textContent = '🖥️ عرض نافذة';
     } else if (document.fullscreenElement && presOpen) {
       document.getElementById('presDisplayModeBadge').textContent = '🖥️ عرض كامل (Fullscreen)';
     }
@@ -1114,10 +1139,10 @@ function bindEvents() {
     if (presOpen) {
       if (e.key === 'Escape') {
         exitPresentation();
-      } else if (e.key === 'ArrowRight' || e.key === ' ') {
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
         e.preventDefault();
         if (state.selectedVerseIndex < state.versesDataA.length - 1) { state.selectedVerseIndex++; renderPresentationSlide(); }
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (state.selectedVerseIndex > 0) { state.selectedVerseIndex--; renderPresentationSlide(); }
       }
