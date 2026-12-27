@@ -1,118 +1,187 @@
-const EMBEDDED_AR_COMMENTARY = {
-  "GEN:1": "تفسير إنجيلي عربي (مشكاة): إصحاح التكوين 1 يرسّخ العقيدة الكتابية في الخلق من العدم بكلمة الله، ويُقرأ جنباً إلى جنب مع النص العبري (WLC) والسبعينية (LXX).",
-  "GEN:1:1": "في البدء خلق الله السماوات والأرض: يعلن العدد الأول سيادة الله الخالق الأزلي وقدرته المطلقة على إخراج الكون من العدم.",
-  "JHN:1": "تفسير إنجيلي عربي (مشكاة): يفتتح يوحنا إنجيله بربط «الكلمة» (Λόγος) بالبدء الأزلي والخلق والتجسد.",
-  "JHN:1:1": "في البدء كان الكلمة والكلمة كان عند الله وكان الكلمة الله: إعلان واضح لأزلية الكلمة وألوهيته وشركته الأزلية مع الآب."
-};
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مشكاة الكتاب المقدس — East Agape Bible Reader</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- الشريط العلوي المدمج -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <div class="brand-text">
+          <div class="brand-title">مشكاة الكتاب المقدس</div>
+          <div class="brand-sub">عربي • عبري (OT) • يوناني (NT) • إنجليزي</div>
+        </div>
+      </div>
 
-async function loadArabicCustomCommentary(bookObj, chapterNum, verseNum) {
-  let data = state.commentaryCache;
-  if (!data) {
-    let loaded = null;
-    const pathCandidates = ['./commentaries/ar.json', resolveLocalUrl('./commentaries/ar.json')];
-    for (const p of pathCandidates) {
-      try {
-        const res = await fetch(p, { cache: 'no-store' });
-        if (res.ok) {
-          loaded = JSON.parse((await res.text()).replace(/^\uFEFF/, ''));
-          break;
-        }
-      } catch (_) {}
-    }
-    state.commentaryCache = (loaded && typeof loaded === 'object') ? loaded : EMBEDDED_AR_COMMENTARY;
-    data = state.commentaryCache;
-  }
+      <div class="selectors-bar">
+        <div class="select-wrap">
+          <label for="translationA">النص</label>
+          <select id="translationA"></select>
+        </div>
+        <div class="select-wrap hidden" id="wrapTransB">
+          <label for="translationB">مقارنة</label>
+          <select id="translationB"></select>
+        </div>
+        <div class="select-wrap">
+          <label for="bookSelect">السفر</label>
+          <select id="bookSelect"></select>
+        </div>
+        <div class="select-wrap">
+          <label for="chapterSelect">الإصحاح</label>
+          <select id="chapterSelect"></select>
+        </div>
+      </div>
 
-  const keys = [
-    bookObj.code + ':' + chapterNum + ':' + verseNum,
-    bookObj.id + ':' + chapterNum + ':' + verseNum,
-    bookObj.code + ':' + chapterNum,
-    bookObj.id + ':' + chapterNum,
-    bookObj.code,
-    String(bookObj.id)
-  ];
+      <div class="tools-bar">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="بحث في الإصحاح...">
+        </div>
+        <div class="icon-group">
+          <button type="button" class="icon-btn active" id="diacriticsToggleBtn" title="إظهار/إخفاء التشكيل">تشكيل</button>
+          <button type="button" class="icon-btn" id="fontDecreaseBtn" title="تصغير الخط">A-</button>
+          <button type="button" class="icon-btn" id="fontIncreaseBtn" title="تكبير الخط">A+</button>
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="الوضع الليلي">🌙</button>
+        </div>
+      </div>
+    </header>
 
-  for (const k of keys) {
-    if (Object.prototype.hasOwnProperty.call(data, k) && data[k]) {
-      if (typeof data[k] === 'string') return { key: k, text: data[k] };
-      if (typeof data[k] === 'object') {
-        const vEntry = data[k][String(verseNum)] || data[k][String(chapterNum)];
-        if (typeof vEntry === 'string') return { key: k, text: vEntry };
-        if (vEntry && typeof vEntry.text === 'string') return { key: k, text: vEntry.text };
-      }
-    }
-  }
-  return null;
-}
+    <!-- شريط الأدوات الفرعي -->
+    <div class="subbar">
+      <div class="mode-pills">
+        <button type="button" class="pill-btn" id="toggleCompareBtn">⚖ مقارنة متوازية</button>
+        <button type="button" class="pill-btn" id="toggleInterlinearBtn">🔤 القاموس والأصول</button>
+        <button type="button" class="pill-btn" id="toggleStudyBtn">📖 مكتبة التفاسير</button>
+        <button type="button" class="pill-btn" id="openMapBtn">🗺 الأطلس الكتابي</button>
+      </div>
+      <div class="subbar-actions">
+        <span class="status-badge" id="proxyBadge">🌐 مباشر + وسيط تلقائي</span>
+        <button type="button" class="pill-btn" id="proxyConfigBtn">⚙ وسيط الربط</button>
+        <button type="button" class="cta-btn" id="presentationBtn">🖥 عرض تقديمي</button>
+      </div>
+    </div>
 
-async function translateTextToAr(text) {
-  try {
-    const tr = await fetchJsonSafe('https://translated.net' + encodeURIComponent(String(text || '').slice(0, 360)) + '&langpair=en|ar');
-    return (tr.responseData && tr.responseData.translatedText) ? tr.responseData.translatedText : '';
-  } catch (_) { return ''; }
-}
+    <!-- مساحة القراءة واللوحة الجانبية -->
+    <main class="workspace">
+      <section class="reader-grid single-mode" id="readerContainer">
+        <article class="reader-card" id="columnA">
+          <div class="card-head">
+            <div class="card-head-main">
+              <span class="lang-chip lang-ar" id="langChipA">AR</span>
+              <div class="card-head-text">
+                <h2 class="card-title" id="headerA">جاري التحميل...</h2>
+                <div class="card-meta" id="metaA"></div>
+              </div>
+            </div>
+          </div>
+          <div class="verses-list" id="versesA"></div>
+        </article>
 
-async function openStudyNotes() {
-  const drawer = document.getElementById('sidePanel');
-  const title = document.getElementById('sidePanelTitle');
-  const body = document.getElementById('sidePanelContent');
-  const toolbar = document.getElementById('commentaryToolbar');
-  const bookObj = getBook(state.book);
-  const srcId = state.commentarySource;
+        <article class="reader-card hidden" id="columnB">
+          <div class="card-head">
+            <div class="card-head-main">
+              <span class="lang-chip lang-gr" id="langChipB">GR</span>
+              <div class="card-head-text">
+                <h2 class="card-title" id="headerB">نص المقارنة</h2>
+                <div class="card-meta" id="metaB"></div>
+              </div>
+            </div>
+          </div>
+          <div class="verses-list" id="versesB"></div>
+        </article>
+      </section>
 
-  toolbar.classList.remove('hidden');
-  drawer.classList.remove('hidden');
-  title.textContent = '📖 مكتبة التفاسير — ' + bookObj.ar + ' ' + state.chapter;
-  body.innerHTML = '<div class="info-card">⏳ جاري تحميل التفسير...</div>';
+      <!-- اللوحة الجانبية (القاموس والتفاسير) -->
+      <aside class="drawer hidden" id="sidePanel">
+        <div class="drawer-head">
+          <h3 id="sidePanelTitle">الدراسة والتحليل اللغوي</h3>
+          <button type="button" class="close-btn" id="closeSidePanelBtn">✕</button>
+        </div>
+        <div class="commentary-toolbar hidden" id="commentaryToolbar">
+          <div class="seg-group">
+            <button type="button" class="seg-btn active" data-comm-lang="ar">عربي إنجيلي</button>
+            <button type="button" class="seg-btn" data-comm-lang="en">دراسي / كالفيني (EN)</button>
+          </div>
+          <select id="commentarySourceSelect"></select>
+        </div>
+        <div class="drawer-body" id="sidePanelContent"></div>
+      </aside>
+    </main>
+  </div>
 
-  if (srcId === 'ar_custom_json') {
-    try {
-      const activeVerse = state.versesDataA[state.selectedVerseIndex] || state.versesDataA[0];
-      const vNum = activeVerse ? activeVerse.verse : 1;
-      const found = await loadArabicCustomCommentary(bookObj, state.chapter, vNum);
-      body.innerHTML = found
-        ? ('<div class="info-card"><strong>تفسير عربي إنجيلي (<code>' + escapeHtml(found.key) + '</code>):</strong><p style="margin-top:6px;">' + escapeHtml(found.text) + '</p></div>')
-        : ('<div class="info-card">لا يوجد تفسير مسجل للآية ' + vNum + ' من ' + escapeHtml(bookObj.ar) + ' ' + state.chapter + '.</div>');
-    } catch (err) {
-      body.innerHTML = '<div class="error-box">⚠️ ' + escapeHtml(err.message) + '</div>';
-    }
-    return;
-  }
+  <!-- نافذة إعداد الوسيط -->
+  <div class="modal hidden" id="proxyModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>⚙ إعداد الأداة الوسيطة (Proxy)</h3>
+        <button type="button" class="close-btn" id="closeProxyBtn">✕</button>
+      </div>
+      <p style="font-size:13px; margin-bottom:10px; color:var(--muted);">
+        يستخدم القارئ سلسلة وسطاء تلقائية عند تعذر الاتصال المباشر. يمكنك أيضاً إدخال رابط Cloudflare Worker خاص بك:
+      </p>
+      <input type="url" class="modal-input" id="customProxyInput" placeholder="https://workers.dev">
+      <div class="modal-actions">
+        <button type="button" class="pill-btn" id="clearProxyBtn">إعادة الضبط</button>
+        <button type="button" class="cta-btn" id="saveProxyBtn">حفظ وإعادة التحميل</button>
+      </div>
+    </div>
+  </div>
 
-  if (srcId === 'ar_open_index') {
-    body.innerHTML = '<div class="info-card"><strong>فهرس التفاسير العربية المفتوحة:</strong><br>' +
-      '• <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a><br>' +
-      '• <a href="https://github.com" target="_blank" rel="noopener">GitHub</a></div>';
-    return;
-  }
+  <!-- نافذة الأطلس الكتابي -->
+  <div class="modal hidden" id="mapModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🗺 الأطلس الكتابي ومواقع الإصحاح</h3>
+        <button type="button" class="close-btn" id="closeMapBtn">✕</button>
+      </div>
+      <div class="map-box" id="mapContainer"></div>
+      <div class="locations-list" id="mapLocationsList"></div>
+    </div>
+  </div>
 
-  if (srcId === 'ar_svd_notes') {
-    const cards = state.versesDataA.slice(0, 12).map(function(v) {
-      return '<div class="info-card"><strong>آية ' + v.verse + ':</strong> ' + escapeHtml(v.text) + '</div>';
-    }).join('');
-    body.innerHTML = '<div class="info-card"><strong>سياق إصحاح ' + bookObj.ar + ' ' + state.chapter + '</strong></div>' + cards;
-    return;
-  }
+  <!-- وضع العرض التقديمي (PowerPoint Mode) -->
+  <div class="presentation-overlay hidden" id="presentationOverlay">
+    <div class="pres-top-bar">
+      <div class="pres-controls-custom">
+        <span class="pres-display-badge" id="presDisplayModeBadge">🖥 عرض تقديمي</span>
+        <label>الخلفية <input type="color" id="presBgColor" value="#0b1324"></label>
+        <label>النص <input type="color" id="presTextColor" value="#f8fafc"></label>
+        <button type="button" class="btn-pres" id="presFontDown">A-</button>
+        <button type="button" class="btn-pres" id="presFontUp">A+</button>
+        <button type="button" class="btn-pres" id="presDualScreenBtn">📺 شاشة مزدوجة</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="pres-counter" id="presSlideCounter">1 / 1</span>
+        <button type="button" class="btn-pres btn-danger" id="exitPresentationBtn">خروج (ESC)</button>
+      </div>
+    </div>
 
-  if (srcId === 'calvin-archive') {
-    const q = encodeURIComponent('John Calvin commentary ' + bookObj.en);
-    body.innerHTML = '<div class="info-card" dir="ltr"><strong>John Calvin Commentaries</strong><br>' +
-      '<a href="https://ccel.org' + q + '" target="_blank" rel="noopener">Open in CCEL</a> • ' +
-      '<a href="https://archive.org' + encodeURIComponent(bookObj.en + ' ' + state.chapter) + '" target="_blank" rel="noopener">Archive</a></div>';
-    return;
-  }
+    <div class="pres-slide-content" id="presSlideContent"></div>
 
-  try {
-    const data = await fetchJsonSafe('https://helloao.org' + srcId + '/' + bookObj.code + '/' + state.chapter + '.json');
-    const content = (data.chapter && data.chapter.content) ? data.chapter.content : [];
-    const items = content.filter(function(i) { return i.type === 'verse'; }).map(function(item, i) {
-      const txt = (item.content || []).map(function(c) { return typeof c === 'string' ? c : (c.text || ''); }).join(' ').trim();
-      return '<div class="info-card" dir="ltr"><strong>Verse ' + escapeHtml(item.number) + ':</strong> ' + escapeHtml(txt) +
-        '<div class="info-actions" dir="rtl"><button type="button" class="verse-action-btn" data-tr-idx="' + i + '">🌐 ترجمة إلى العربية</button></div>' +
-        '<div class="tr-out hidden" id="trOut_' + i + '"></div></div>';
-    });
-    body.innerHTML = items.length ? items.join('') : '<div class="info-card">لا توجد شروحات متوفرة لهذا الإصحاح.</div>';
-  } catch (_) {
-    body.innerHTML = '<div class="error-box">⚠️ تعذر الوصول إلى خادم التفسير الخارجي.</div>';
-  }
-}
+    <div class="pres-nav-bar">
+      <button type="button" class="btn-pres-nav" id="presPrevBtn">◀ السابق</button>
+      <span class="pres-hint">الأسهم أو المسافة للتنقل • ESC للخروج</span>
+      <button type="button" class="btn-pres-nav" id="presNextBtn">التالي ▶</button>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="https://unpkg.com" crossorigin=""></script>
+  <!-- الترتيب الصارم لتحميل الملفات يمنع خطأ BOOKS is not defined -->
+  <script src="js/config.js"></script>
+  <script src="js/commentaries.js"></script>
+  <script src="js/lexicon.js"></script>
+  <script src="js/slideshow.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
