@@ -1,7 +1,6 @@
 const state = {
-  translations: {},
-  transA: 'arabicsv',
-  transB: 'kjv',
+  transA: 'ar_svd',
+  transB: 'en_kjv',
   book: 1,
   chapter: 1,
   isParallel: false,
@@ -10,8 +9,21 @@ const state = {
   versesDataB: [],
   selectedVerseIndex: 0,
   presFontSize: 40,
-  mapInstance: null
+  mapInstance: null,
+  bibleCache: {}
 };
+
+// قائمة الترجمات المتاحة مباشرة من مستودعات GitHub المفتوحة (CORS-enabled 100%)
+const TRANSLATIONS = [
+  { id: 'ar_svd', name: 'العربية - فان دايك (Smith & Van Dyck)', lang: 'Arabic', dir: 'rtl', source: 'thiago', file: 'ar_svd.json' },
+  { id: 'en_kjv', name: 'English - King James Version (KJV)', lang: 'English', dir: 'ltr', source: 'thiago', file: 'en_kjv.json' },
+  { id: 'en_bbe', name: 'English - Bible in Basic English (BBE)', lang: 'English', dir: 'ltr', source: 'thiago', file: 'en_bbe.json' },
+  { id: 'fr_apee', name: 'Français - La Bible (APEE)', lang: 'French', dir: 'ltr', source: 'thiago', file: 'fr_apee.json' },
+  { id: 'es_rvr', name: 'Español - Reina Valera (RVR)', lang: 'Spanish', dir: 'ltr', source: 'thiago', file: 'es_rvr.json' },
+  { id: 'de_schlachter', name: 'Deutsch - Schlachter (1951)', lang: 'German', dir: 'ltr', source: 'thiago', file: 'de_schlachter.json' },
+  { id: 'ru_synodal', name: 'Русский - Синодальный перевод', lang: 'Russian', dir: 'ltr', source: 'thiago', file: 'ru_synodal.json' },
+  { id: 'el_greek', name: 'اليونانية - العهد الجديد (Greek NT)', lang: 'Greek', dir: 'ltr', source: 'thiago', file: 'el_greek.json' }
+];
 
 const BOOKS = [
   { id: 1, ar: "التكوين", en: "Genesis", code: "GEN", chapters: 50 },
@@ -103,7 +115,7 @@ const BIBLICAL_LOCATIONS = [
 document.addEventListener('DOMContentLoaded', async function() {
   populateBooks();
   populateChapters();
-  await loadTranslationsList();
+  populateTranslations();
   await loadChapterData();
   bindEvents();
 });
@@ -126,35 +138,12 @@ function populateChapters() {
   chapterSelect.value = state.chapter;
 }
 
-async function loadTranslationsList() {
-  const cached = localStorage.getItem('bible_translations_list_v3');
-  let list = {};
-  try {
-    if (cached) {
-      list = JSON.parse(cached);
-    } else {
-      const res = await fetch('https://api.getbible.net/v2/translations.json');
-      list = await res.json();
-      localStorage.setItem('bible_translations_list_v3', JSON.stringify(list));
-    }
-  } catch (e) {
-    list = {
-      arabicsv: { language: "Arabic", translation: "Smith & Van Dyke (العربية)" },
-      kjv: { language: "English", translation: "King James Version (KJV)" },
-      web: { language: "English", translation: "World English Bible (WEB)" },
-      aleppo: { language: "Hebrew", translation: "Aleppo Codex (العبرية)" },
-      textusreceptus: { language: "Greek", translation: "Textus Receptus (اليونانية)" }
-    };
-  }
-
-  state.translations = list;
+function populateTranslations() {
   const selA = document.getElementById('translationA');
   const selB = document.getElementById('translationB');
 
-  const optionsHtml = Object.entries(list).map(function(entry) {
-    const key = entry[0];
-    const info = entry[1];
-    return '<option value="' + key + '">[' + info.language + '] ' + info.translation + '</option>';
+  const optionsHtml = TRANSLATIONS.map(function(t) {
+    return '<option value="' + t.id + '">' + t.name + '</option>';
   }).join('');
 
   selA.innerHTML = optionsHtml;
@@ -163,51 +152,74 @@ async function loadTranslationsList() {
   selB.value = state.transB;
 }
 
-async function fetchChapter(trans, book, chapter) {
-  const cacheKey = 'bible_v3_' + trans + '_' + book + '_' + chapter;
-  const cached = localStorage.getItem(cacheKey);
-  if (cached) return JSON.parse(cached);
-
-  const url = 'https://api.getbible.net/v2/' + trans + '/' + book + '/' + chapter + '.json';
+// جلب ملف الكتاب المقدس من مستودع GitHub المفتوح (thiagobodruk/bible) وتخزينه في الذاكرة
+async function getBibleFullData(transId) {
+  if (state.bibleCache[transId]) {
+    return state.bibleCache[transId];
+  }
+  const transObj = TRANSLATIONS.find(function(t) { return t.id === transId; });
+  const url = 'https://raw.githubusercontent.com/thiagobodruk/bible/master/json/' + transObj.file;
   const res = await fetch(url);
-  if (!res.ok) throw new Error("تعذر تحميل الترجمة");
-  const data = await res.json();
-  localStorage.setItem(cacheKey, JSON.stringify(data));
+  if (!res.ok) throw new Error("فشل الاتصال بمصدر البيانات");
+  const text = await res.text();
+  // إزالة رمز BOM إن وجد في بداية ملف JSON
+  const cleanJson = text.replace(/^\uFEFF/, '');
+  const data = JSON.parse(cleanJson);
+  state.bibleCache[transId] = data;
   return data;
+}
+
+async function fetchChapterVerses(transId, bookId, chapterNum) {
+  const fullData = await getBibleFullData(transId);
+  // في ترجمة اليونانية el_greek تبدأ الأسفار من العهد الجديد (متى = رقم 40 في الترتيب العام، 0 في المصفوفة)
+  let bookIndex = bookId - 1;
+  if (transId === 'el_greek') {
+    if (bookId < 40) throw new Error("هذه الترجمة مخصصة للعهد الجديد فقط");
+    bookIndex = bookId - 40;
+  }
+  const bookData = fullData[bookIndex];
+  if (!bookData || !bookData.chapters[chapterNum - 1]) {
+    throw new Error("الإصحاح غير متوفر في هذه الترجمة");
+  }
+  const rawVerses = bookData.chapters[chapterNum - 1];
+  return rawVerses.map(function(txt, i) {
+    return { verse: i + 1, text: txt };
+  });
 }
 
 async function loadChapterData() {
   const versesAEl = document.getElementById('versesA');
   const versesBEl = document.getElementById('versesB');
+  const bookObj = BOOKS.find(function(b) { return b.id == state.book; });
+  const transObjA = TRANSLATIONS.find(function(t) { return t.id === state.transA; });
+
   versesAEl.innerHTML = "⏳ جاري تحميل النص الكتابي...";
 
   try {
-    const dataA = await fetchChapter(state.transA, state.book, state.chapter);
-    state.versesDataA = dataA.verses || [];
-    document.getElementById('headerA').textContent = dataA.translation + ' — ' + dataA.book_name + ' ' + dataA.chapter;
+    state.versesDataA = await fetchChapterVerses(state.transA, state.book, state.chapter);
+    document.getElementById('headerA').textContent = transObjA.name + ' — ' + bookObj.ar + ' ' + state.chapter;
     renderVerses(versesAEl, state.versesDataA, state.transA);
 
     if (state.isParallel) {
+      const transObjB = TRANSLATIONS.find(function(t) { return t.id === state.transB; });
       versesBEl.innerHTML = "⏳ جاري تحميل الترجمة المقارنة...";
-      const dataB = await fetchChapter(state.transB, state.book, state.chapter);
-      state.versesDataB = dataB.verses || [];
-      document.getElementById('headerB').textContent = dataB.translation + ' — ' + dataB.book_name + ' ' + dataB.chapter;
+      state.versesDataB = await fetchChapterVerses(state.transB, state.book, state.chapter);
+      document.getElementById('headerB').textContent = transObjB.name + ' — ' + bookObj.en + ' ' + state.chapter;
       renderVerses(versesBEl, state.versesDataB, state.transB);
     }
   } catch (err) {
-    versesAEl.innerHTML = "⚠️ عذراً، هذا السفر غير متوفر في هذه الترجمة، جرب اختيار ترجمة أخرى.";
+    versesAEl.innerHTML = "⚠️ " + err.message;
   }
 }
 
-function getDirection(transCode) {
-  const rtlCodes = ['arabic', 'hebrew', 'aleppo', 'wlc', 'syriac', 'farsi'];
-  const isRtl = rtlCodes.some(function(c) { return transCode.toLowerCase().includes(c); });
-  return isRtl ? 'rtl' : 'ltr';
+function getDirection(transId) {
+  const transObj = TRANSLATIONS.find(function(t) { return t.id === transId; });
+  return transObj ? transObj.dir : 'rtl';
 }
 
-function renderVerses(container, verses, transCode, searchQuery) {
+function renderVerses(container, verses, transId, searchQuery) {
   searchQuery = searchQuery || '';
-  const dir = getDirection(transCode);
+  const dir = getDirection(transId);
   container.setAttribute('dir', dir);
 
   container.innerHTML = verses.map(function(v, idx) {
@@ -220,9 +232,9 @@ function renderVerses(container, verses, transCode, searchQuery) {
     return '<div class="verse-item" data-index="' + idx + '" onclick="selectVerse(' + idx + ')">' +
       '<span class="verse-num">' + v.verse + '</span> ' +
       '<span class="verse-text">' + text + '</span>' +
-      '<div class="verse-actions hidden" id="actions-' + transCode + '-' + idx + '">' +
+      '<div class="verse-actions hidden" id="actions-' + transId + '-' + idx + '">' +
         '<button class="verse-action-btn" onclick="copyVerse(event, ' + idx + ')">📋 نسخ</button>' +
-        '<button class="verse-action-btn" onclick="openLexiconForVerse(event, ' + idx + ')">🔤 قاموس عبري/يوناني</button>' +
+        '<button class="verse-action-btn" onclick="openLexiconForVerse(event, ' + idx + ')">🔤 قاموس عبري/يوناني كلمة بكلمة</button>' +
         '<button class="verse-action-btn" onclick="openPresentationAt(event, ' + idx + ')">🖥️ عرض شريحة</button>' +
       '</div>' +
     '</div>';
@@ -254,8 +266,10 @@ window.copyVerse = function(e, idx) {
   alert("✅ تم نسخ الآية بنجاح!");
 };
 
+// القاموس التحليلي كلمة بكلمة (عبري/يوناني -> إنجليزي + عربي)
 window.openLexiconForVerse = async function(e, idx) {
-  e.stopPropagation();
+  if (e) e.stopPropagation();
+  state.selectedVerseIndex = idx;
   const sidePanel = document.getElementById('sidePanel');
   const title = document.getElementById('sidePanelTitle');
   const body = document.getElementById('sidePanelContent');
@@ -263,67 +277,113 @@ window.openLexiconForVerse = async function(e, idx) {
   sidePanel.classList.remove('hidden');
   const isOT = state.book <= 39;
   const langName = isOT ? "العبرية (العهد القديم)" : "اليونانية (العهد الجديد)";
-  const origTrans = isOT ? "aleppo" : "textusreceptus";
+  const verseNum = idx + 1;
 
-  title.textContent = '🔤 تحليل اللغة الأصلية - ' + langName;
-  body.innerHTML = "⏳ جاري جلب النص الأصلي وكلمات القاموس...";
+  title.textContent = '🔤 القاموس التحليلي كلمة بكلمة - ' + langName;
+  body.innerHTML = "⏳ جاري تحليل كلمات الآية من اللغة الأصلية...";
 
   try {
-    let origText = 'غير متوفر';
-    try {
-      const origData = await fetchChapter(origTrans, state.book, state.chapter);
-      if (origData && origData.verses[idx]) origText = origData.verses[idx].text;
-    } catch (_) {}
-
     const arVerse = state.versesDataA[idx];
+    // جلب النص الإنجليزي المقابل
+    const enVerses = await fetchChapterVerses('en_kjv', state.book, state.chapter);
+    const enVerse = enVerses[idx];
+
+    // جلب بيانات سترونغ (Strong's Interlinear) من Bolls.life API المفتوح
     const bollsUrl = 'https://bolls.life/get-text/KJV/' + state.book + '/' + state.chapter + '/';
     const bollsRes = await fetch(bollsUrl);
     const bollsData = await bollsRes.json();
-    const verseObj = bollsData.find(function(v) { return v.verse === arVerse.verse; });
+    const strongVerseObj = bollsData.find(function(v) { return v.verse === verseNum; });
+
+    let wordsHtml = '';
+    if (strongVerseObj && strongVerseObj.text) {
+      // استخراج كل كلمة إنجليزية مع رقم سترونغ الخاص بها
+      const regex = /([a-zA-Z'\-]+)<S>(\d+)<\/S>/g;
+      let match;
+      const prefix = isOT ? 'H' : 'G';
+      const tokens = [];
+      while ((match = regex.exec(strongVerseObj.text)) !== null) {
+        tokens.push({ word: match[1], strong: prefix + match[2] });
+      }
+
+      if (tokens.length > 0) {
+        wordsHtml = '<div class="word-grid">' + tokens.map(function(tk) {
+          return '<div class="word-chip" onclick="lookupStrongWord(\'' + tk.strong + '\', \'' + tk.word + '\')">' +
+            '<span class="word-orig">' + tk.strong + '</span>' +
+            '<span class="word-ar-gloss">' + tk.word + '</span>' +
+            '<span class="word-strong">اضغط للترجمة</span>' +
+          '</div>';
+        }).join('') + '</div>';
+      } else {
+        wordsHtml = '<p>اضغط على أرقام سترونغ أدناه لتحليل الكلمات:</p>';
+      }
+    }
 
     body.innerHTML =
-      '<div class="lexicon-card"><strong>الترجمة المختارة:</strong><br>' + arVerse.text + '</div>' +
-      '<div class="lexicon-card"><strong>النص الأصلي (' + langName + '):</strong><br>' +
-        '<div class="lexicon-orig" dir="' + (isOT ? 'rtl' : 'ltr') + '">' + origText + '</div>' +
+      '<div class="lexicon-card">' +
+        '<strong>النص العربي (فان دايك):</strong><br>' + arVerse.text +
       '</div>' +
-      '<div class="lexicon-card"><strong>🔍 تحليل الكلمات وأرقام سترونغ (Strong\'s):</strong><br>' +
-        '<small>اضغط على أي رقم سترونغ لعرض معناه المعجمي:</small>' +
-        '<div id="strongWordsContainer" style="margin-top:10px; line-height:2;" dir="ltr">' +
-          (verseObj ? verseObj.text : 'غير متوفر لهذه الآية') +
-        '</div>' +
+      '<div class="lexicon-card" dir="ltr">' +
+        '<strong>English (KJV):</strong><br>' + (enVerse ? enVerse.text : '') +
+      '</div>' +
+      '<div class="lexicon-card">' +
+        '<strong>🔍 تحليل الكلمات من ' + langName + ':</strong><br>' +
+        '<small>اضغط على أي بطاقة كلمة لعرض الأصل العبري/اليوناني ومعناها بالعربية والإنجليزية:</small>' +
+        wordsHtml +
       '</div>' +
       '<div id="strongDefinitionBox" class="lexicon-card hidden"></div>';
 
-    const container = document.getElementById('strongWordsContainer');
-    container.innerHTML = container.innerHTML.replace(/<S>(\d+)<\/S>/g, function(match, num) {
-      const prefix = isOT ? 'H' : 'G';
-      return ' <button class="verse-action-btn" onclick="lookupStrong(\'' + prefix + num + '\')">[' + prefix + num + ']</button> ';
-    });
   } catch (err) {
-    body.innerHTML = "⚠️ تعذر الاتصال بخادم القاموس حالياً.";
+    body.innerHTML = "⚠️ تعذر الاتصال بخادم القاموس حالياً. تأكد من اتصالك بالإنترنت.";
   }
 };
 
-window.lookupStrong = async function(strongId) {
+// جلب أصل الكلمة العبري/اليوناني + ترجمة معناها للعربية فوراً
+window.lookupStrongWord = async function(strongId, engWord) {
   const defBox = document.getElementById('strongDefinitionBox');
   defBox.classList.remove('hidden');
-  defBox.innerHTML = '⏳ جاري جلب تعريف القاموس لـ <strong>' + strongId + '</strong>...';
+  defBox.innerHTML = '⏳ جاري جلب الأصل اللغوي والترجمة العربية لـ <strong>' + strongId + '</strong>...';
 
   try {
+    // 1. جلب بيانات الكلمة الأصلية (عبري/يوناني) من Bolls.life
     const res = await fetch('https://bolls.life/dictionary-definition/BDBT/' + strongId + '/');
     const data = await res.json();
+
+    let origLexeme = '';
+    let translit = '';
+    let enDef = engWord;
+
     if (data && data.length > 0) {
-      const item = data[0];
-      defBox.innerHTML =
-        '<h4>📖 بطاقة القاموس (' + strongId + ')</h4>' +
-        '<div class="lexicon-orig">' + (item.lexeme || '') + '</div>' +
-        '<div><strong>النطق:</strong> ' + (item.transliteration || '') + '</div>' +
-        '<div style="margin-top:8px;" dir="ltr"><strong>المعنى المعجمي:</strong> ' + (item.definition || '') + '</div>';
-    } else {
-      defBox.innerHTML = 'لا يوجد تعريف مفصل متاح للرقم ' + strongId + '.';
+      origLexeme = data[0].lexeme || '';
+      translit = data[0].transliteration || '';
+      enDef = (data[0].definition || engWord).replace(/<[^>]*>/g, ' ').substring(0, 220);
     }
+
+    // 2. ترجمة المعنى المعجمي إلى العربية عبر واجهة ترجمة مجانية مفتوحة
+    let arTranslation = 'جاري الترجمة...';
+    try {
+      const transUrl = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(engWord + ' - ' + enDef.substring(0, 120)) + '&langpair=en|ar';
+      const transRes = await fetch(transUrl);
+      const transJson = await transRes.json();
+      arTranslation = (transJson.responseData && transJson.responseData.translatedText) ? transJson.responseData.translatedText : '';
+    } catch (_) {
+      arTranslation = 'غير متاح حالياً';
+    }
+
+    defBox.innerHTML =
+      '<h4>📖 بطاقة القاموس التحليلي (' + strongId + ')</h4>' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0; padding:10px; background:var(--surface-color); border-radius:6px;">' +
+        '<div><small>الكلمة الأصلية:</small><br><span style="font-size:28px; font-family:Amiri,serif; color:var(--primary-color); font-weight:bold;">' + origLexeme + '</span></div>' +
+        '<div><small>النطق الصوتي:</small><br><strong>' + translit + '</strong></div>' +
+      '</div>' +
+      '<div style="margin-bottom:8px; padding:8px; background:rgba(37,99,235,0.1); border-radius:6px;">' +
+        '<strong>🇸🇦 المعنى بالعربية:</strong><br>' + arTranslation +
+      '</div>' +
+      '<div dir="ltr" style="font-size:13px; color:#475569;">' +
+        '<strong>🇬🇧 Lexical Definition:</strong><br>' + enDef +
+      '</div>';
+
   } catch (e) {
-    defBox.innerHTML = "تعذر تحميل التعريف.";
+    defBox.innerHTML = "⚠️ تعذر تحميل تفاصيل الكلمة.";
   }
 };
 
@@ -359,7 +419,7 @@ async function openStudyNotes() {
       '<h4>معلومات السفر (' + bookObj.ar + ' - ' + bookObj.en + ')</h4>' +
       '<p>• عدد إصحاحات السفر: ' + bookObj.chapters + ' إصحاحاً.</p>' +
       '<p>• القسم: ' + (state.book <= 39 ? 'العهد القديم' : 'العهد الجديد') + '.</p>' +
-      '<p>• اضغط على أي آية في القارئ ثم اختر <strong>"قاموس عبري/يوناني"</strong> لتحليل الكلمات الأصلية.</p>' +
+      '<p>• اضغط على أي آية في القارئ ثم اختر <strong>"قاموس عبري/يوناني كلمة بكلمة"</strong> لتحليل الكلمات الأصلية وترجمتها للعربية.</p>' +
       '</div>';
   }
 }
@@ -491,6 +551,10 @@ function bindEvents() {
     const grid = document.getElementById('readerContainer');
     grid.className = state.isParallel ? 'reader-grid parallel-mode' : 'reader-grid single-mode';
     loadChapterData();
+  });
+
+  document.getElementById('toggleInterlinearBtn').addEventListener('click', function() {
+    openLexiconForVerse(null, state.selectedVerseIndex);
   });
 
   document.getElementById('toggleStudyBtn').addEventListener('click', openStudyNotes);
