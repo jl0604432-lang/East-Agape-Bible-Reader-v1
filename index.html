@@ -2,25 +2,24 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#1d4ed8">
-  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>مشكاة الكتاب المقدس — East Agape Bible Reader</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans+Hebrew:wght@400;600;700&family=Noto+Serif+Greek:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com" crossorigin="">
+  <link rel="stylesheet" href="style.css">
 </head>
-<body class="light-theme">
-
+<body>
   <div class="app-shell">
-    <header class="topbar" aria-label="شريط التنقل الرئيسي">
+    <!-- الشريط العلوي المدمج -->
+    <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div class="brand-mark">✦</div>
         <div class="brand-text">
-          <span class="brand-title">مشكاة الكتاب المقدس</span>
-          <span class="brand-sub">عربي • عبري (OT) • يوناني (NT) • إنجليزي</span>
+          <div class="brand-title">مشكاة الكتاب المقدس</div>
+          <div class="brand-sub">عربي • عبري (OT) • يوناني (NT) • إنجليزي</div>
         </div>
       </div>
 
@@ -45,53 +44,55 @@
 
       <div class="tools-bar">
         <div class="search-box">
-          <input type="search" id="searchInput" placeholder="بحث..." aria-label="بحث في الإصحاح" />
+          <input type="search" id="searchInput" placeholder="بحث في الإصحاح...">
         </div>
         <div class="icon-group">
-          <button type="button" id="diacriticsToggleBtn" class="icon-btn active" title="إظهار/إخفاء التشكيل العربي">تشكيل</button>
-          <button type="button" id="fontDecreaseBtn" class="icon-btn" title="تصغير الخط">A-</button>
-          <button type="button" id="fontIncreaseBtn" class="icon-btn" title="تكبير الخط">A+</button>
-          <button type="button" id="themeToggleBtn" class="icon-btn" title="تبديل المظهر">🌙</button>
+          <button type="button" class="icon-btn active" id="diacriticsToggleBtn" title="إظهار/إخفاء التشكيل">تشكيل</button>
+          <button type="button" class="icon-btn" id="fontDecreaseBtn" title="تصغير الخط">A-</button>
+          <button type="button" class="icon-btn" id="fontIncreaseBtn" title="تكبير الخط">A+</button>
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="الوضع الليلي">🌙</button>
         </div>
       </div>
     </header>
 
-    <nav class="subbar" aria-label="أوضاع الدراسة">
+    <!-- شريط الأدوات الفرعي -->
+    <div class="subbar">
       <div class="mode-pills">
-        <button type="button" id="toggleCompareBtn" class="pill-btn">⚖️ مقارنة متوازية</button>
-        <button type="button" id="toggleInterlinearBtn" class="pill-btn">🔤 القاموس والأصول</button>
-        <button type="button" id="toggleStudyBtn" class="pill-btn">📖 مكتبة التفاسير</button>
-        <button type="button" id="openMapBtn" class="pill-btn">🗺️ الأطلس الكتابي</button>
+        <button type="button" class="pill-btn" id="toggleCompareBtn">⚖ مقارنة متوازية</button>
+        <button type="button" class="pill-btn" id="toggleInterlinearBtn">🔤 القاموس والأصول</button>
+        <button type="button" class="pill-btn" id="toggleStudyBtn">📖 مكتبة التفاسير</button>
+        <button type="button" class="pill-btn" id="openMapBtn">🗺 الأطلس الكتابي</button>
       </div>
       <div class="subbar-actions">
-        <span id="proxyBadge" class="status-badge" title="إعداد الأداة الوسيطة للربط">🌐 مباشر + وسيط تلقائي</span>
-        <button type="button" id="proxyConfigBtn" class="pill-btn">⚙️ وسيط الربط</button>
-        <button type="button" id="presentationBtn" class="cta-btn">🖥️ عرض تقديمي</button>
+        <span class="status-badge" id="proxyBadge">🌐 مباشر + وسيط تلقائي</span>
+        <button type="button" class="pill-btn" id="proxyConfigBtn">⚙ وسيط الربط</button>
+        <button type="button" class="cta-btn" id="presentationBtn">🖥 عرض تقديمي</button>
       </div>
-    </nav>
+    </div>
 
+    <!-- مساحة القراءة واللوحة الجانبية -->
     <main class="workspace">
-      <section id="readerContainer" class="reader-grid single-mode">
-        <article id="columnA" class="reader-card">
+      <section class="reader-grid single-mode" id="readerContainer">
+        <article class="reader-card" id="columnA">
           <div class="card-head">
             <div class="card-head-main">
-              <span id="langChipA" class="lang-chip lang-ar">AR</span>
+              <span class="lang-chip lang-ar" id="langChipA">AR</span>
               <div class="card-head-text">
-                <h2 id="headerA" class="card-title">جاري التحميل...</h2>
-                <p id="metaA" class="card-meta"></p>
+                <h2 class="card-title" id="headerA">جاري التحميل...</h2>
+                <div class="card-meta" id="metaA"></div>
               </div>
             </div>
           </div>
           <div class="verses-list" id="versesA"></div>
         </article>
 
-        <article id="columnB" class="reader-card hidden">
+        <article class="reader-card hidden" id="columnB">
           <div class="card-head">
             <div class="card-head-main">
-              <span id="langChipB" class="lang-chip lang-gr">GR</span>
+              <span class="lang-chip lang-gr" id="langChipB">GR</span>
               <div class="card-head-text">
-                <h2 id="headerB" class="card-title">نص المقارنة</h2>
-                <p id="metaB" class="card-meta"></p>
+                <h2 class="card-title" id="headerB">نص المقارنة</h2>
+                <div class="card-meta" id="metaB"></div>
               </div>
             </div>
           </div>
@@ -99,75 +100,88 @@
         </article>
       </section>
 
-      <aside id="sidePanel" class="drawer hidden" aria-live="polite">
+      <!-- اللوحة الجانبية (القاموس والتفاسير) -->
+      <aside class="drawer hidden" id="sidePanel">
         <div class="drawer-head">
           <h3 id="sidePanelTitle">الدراسة والتحليل اللغوي</h3>
-          <button type="button" id="closeSidePanelBtn" class="close-btn" aria-label="إغلاق">✕</button>
+          <button type="button" class="close-btn" id="closeSidePanelBtn">✕</button>
         </div>
-        <div id="commentaryToolbar" class="commentary-toolbar hidden">
-          <div class="seg-group" role="tablist" aria-label="لغة التفسير">
+        <div class="commentary-toolbar hidden" id="commentaryToolbar">
+          <div class="seg-group">
             <button type="button" class="seg-btn active" data-comm-lang="ar">عربي إنجيلي</button>
             <button type="button" class="seg-btn" data-comm-lang="en">دراسي / كالفيني (EN)</button>
           </div>
-          <select id="commentarySourceSelect" aria-label="اختيار التفسير"></select>
+          <select id="commentarySourceSelect"></select>
         </div>
-        <div id="sidePanelContent" class="drawer-body"></div>
+        <div class="drawer-body" id="sidePanelContent"></div>
       </aside>
     </main>
   </div>
 
-  <div id="proxyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="proxyModalTitle">
+  <!-- نافذة إعداد الوسيط -->
+  <div class="modal hidden" id="proxyModal">
     <div class="modal-card modal-sm">
       <div class="modal-head">
-        <h3 id="proxyModalTitle">⚙️ إعداد الأداة الوسيطة (Proxy)</h3>
-        <button type="button" id="closeProxyBtn" class="close-btn" aria-label="إغلاق">✕</button>
+        <h3>⚙ إعداد الأداة الوسيطة (Proxy)</h3>
+        <button type="button" class="close-btn" id="closeProxyBtn">✕</button>
       </div>
-      <p class="source-note" style="margin-bottom: 10px;">
-        يستخدم القارئ سلسلة وسطاء تلقائية (AllOrigins / CorsProxy / CodeTabs) عند تعذر الاتصال المباشر. يمكنك أيضاً إدخال رابط Cloudflare Worker خاص بك:
+      <p style="font-size:13px; margin-bottom:10px; color:var(--muted);">
+        يستخدم القارئ سلسلة وسطاء تلقائية عند تعذر الاتصال المباشر. يمكنك أيضاً إدخال رابط Cloudflare Worker خاص بك:
       </p>
-      <input type="url" id="customProxyInput" placeholder="https://your-worker.workers.dev/?url=" class="modal-input" />
+      <input type="url" class="modal-input" id="customProxyInput" placeholder="https://workers.dev">
       <div class="modal-actions">
-        <button type="button" id="clearProxyBtn" class="pill-btn">إعادة الضبط</button>
-        <button type="button" id="saveProxyBtn" class="cta-btn">حفظ وإعادة التحميل</button>
+        <button type="button" class="pill-btn" id="clearProxyBtn">إعادة الضبط</button>
+        <button type="button" class="cta-btn" id="saveProxyBtn">حفظ وإعادة التحميل</button>
       </div>
     </div>
   </div>
 
-  <div id="mapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mapModalTitle">
+  <!-- نافذة الأطلس الكتابي -->
+  <div class="modal hidden" id="mapModal">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="mapModalTitle">🗺️ الأطلس الكتابي ومواقع الإصحاح</h3>
-        <button type="button" id="closeMapBtn" class="close-btn" aria-label="إغلاق">✕</button>
+        <h3>🗺 الأطلس الكتابي ومواقع الإصحاح</h3>
+        <button type="button" class="close-btn" id="closeMapBtn">✕</button>
       </div>
-      <div id="mapContainer" class="map-box"></div>
-      <div id="mapLocationsList" class="locations-list"></div>
+      <div class="map-box" id="mapContainer"></div>
+      <div class="locations-list" id="mapLocationsList"></div>
     </div>
   </div>
 
-  <div id="presentationOverlay" class="presentation-overlay hidden" role="dialog" aria-modal="true" aria-label="وضع العرض التقديمي">
+  <!-- وضع العرض التقديمي (PowerPoint Mode) -->
+  <div class="presentation-overlay hidden" id="presentationOverlay">
     <div class="pres-top-bar">
       <div class="pres-controls-custom">
-        <span id="presDisplayModeBadge" class="pres-display-badge">🖥️ عرض تقديمي</span>
+        <span class="pres-display-badge" id="presDisplayModeBadge">🖥 عرض تقديمي</span>
         <label>الخلفية <input type="color" id="presBgColor" value="#0b1324"></label>
         <label>النص <input type="color" id="presTextColor" value="#f8fafc"></label>
-        <button type="button" id="presFontDown" class="btn-pres">A-</button>
-        <button type="button" id="presFontUp" class="btn-pres">A+</button>
-        <button type="button" id="presDualScreenBtn" class="btn-pres">📺 شاشة مزدوجة</button>
+        <button type="button" class="btn-pres" id="presFontDown">A-</button>
+        <button type="button" class="btn-pres" id="presFontUp">A+</button>
+        <button type="button" class="btn-pres" id="presDualScreenBtn">📺 شاشة مزدوجة</button>
       </div>
-      <span id="presSlideCounter" class="pres-counter">1 / 1</span>
-      <button type="button" id="exitPresentationBtn" class="btn-pres btn-danger">خروج (ESC)</button>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="pres-counter" id="presSlideCounter">1 / 1</span>
+        <button type="button" class="btn-pres btn-danger" id="exitPresentationBtn">خروج (ESC)</button>
+      </div>
     </div>
-    <div id="presSlideContent" class="pres-slide-content"></div>
+
+    <div class="pres-slide-content" id="presSlideContent"></div>
+
     <div class="pres-nav-bar">
-      <button type="button" id="presPrevBtn" class="btn-pres-nav">◀ السابق</button>
+      <button type="button" class="btn-pres-nav" id="presPrevBtn">◀ السابق</button>
       <span class="pres-hint">الأسهم أو المسافة للتنقل • ESC للخروج</span>
-      <button type="button" id="presNextBtn" class="btn-pres-nav">التالي ▶</button>
+      <button type="button" class="btn-pres-nav" id="presNextBtn">التالي ▶</button>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div class="toast hidden" id="toast"></div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./app.js"></script>
+  <script src="https://unpkg.com" crossorigin=""></script>
+  <!-- الترتيب الصارم لتحميل الملفات يمنع خطأ BOOKS is not defined -->
+  <script src="js/config.js"></script>
+  <script src="js/commentaries.js"></script>
+  <script src="js/lexicon.js"></script>
+  <script src="js/slideshow.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
