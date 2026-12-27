@@ -124,7 +124,8 @@ const state = {
   geoPlaces: [],
   strongsHebrew: null,
   strongsGreek: null,
-  commentaries: []
+  commentaries: [],
+  touchStartX: 0
 };
 
 // LocalStorage Cache Helper
@@ -143,7 +144,7 @@ const Cache = {
     try {
       localStorage.setItem(this.prefix + key, JSON.stringify(val));
     } catch {
-      // Storage quota full — silently ignore
+      // Storage quota exceeded — fail gracefully
     }
   }
 };
@@ -152,22 +153,47 @@ const Cache = {
 const $ = (id) => document.getElementById(id);
 
 function setStatus(msg) {
-  $('statusBadge').textContent = msg;
+  const el = $('statusBadge');
+  if (el) el.textContent = msg;
 }
 
 function showToast(msg) {
   const el = $('toast');
+  if (!el) return;
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => (el.hidden = true), 2600);
+  showToast._timer = setTimeout(() => {
+    el.hidden = true;
+  }, 2600);
 }
 
 function isRtlTranslation(code) {
   const info = state.translations[code];
   if (!info) return code.startsWith('arabic') || code.startsWith('he');
   const lang = (info.lang || info.language || '').toLowerCase();
-  return RTL_LANG_CODES.some((p) => lang.startsWith(p)) || code.includes('arabic') || code.includes('hebrew');
+  return (
+    RTL_LANG_CODES.some((p) => lang.startsWith(p)) ||
+    code.includes('arabic') ||
+    code.includes('hebrew')
+  );
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[m]));
+}
+
+function highlightQuery(text, query) {
+  const safe = escapeHtml(text);
+  if (!query || query.trim().length < 2) return safe;
+  const escapedQ = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return safe.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="search-hit">$1</mark>');
 }
 
 // ==========================================================================
@@ -203,7 +229,7 @@ function populateChapterSelect() {
 }
 
 // ==========================================================================
-// Translations & Chapters (getBible v2 + localStorage)
+// Translations & Chapters (getBible v2 + GitHub raw fallback + localStorage)
 // ==========================================================================
 async function loadTranslations() {
   setStatus('Loading translations...');
@@ -227,14 +253,45 @@ async function loadTranslations() {
 
   const options = Object.entries(state.translations)
     .sort((a, b) => (a[1].lang || '').localeCompare(b[1].lang || ''))
-    .map(([code, meta]) => `<option value="${code}">[${code}] ${meta.translation || code}</option>`)
+    .map(([code, meta]) => `<option value="${escapeHtml(code)}">[${escapeHtml(code)}] ${escapeHtml(meta.translation || code)}</option>`)
     .join('');
 
   $('primaryTransSelect').innerHTML = options;
   $('secondaryTransSelect').innerHTML = options;
-  $('primaryTransSelect').value = state.translations[state.primaryTrans] ? state.primaryTrans : Object.keys(state.translations)[0];
-  $('secondaryTransSelect').value = state.translations[state.secondaryTrans] ? state.secondaryTrans : Object.keys(state.translations)[0];
+  $('primaryTransSelect').value = state.translations[state.primaryTrans]
+    ? state.primaryTrans
+    : Object.keys(state.translations)[0];
+  $('secondaryTransSelect').value = state.translations[state.secondaryTrans]
+    ? state.secondaryTrans
+    : Object.keys(state.translations)[0];
+  state.primaryTrans = $('primaryTransSelect').value;
+  state.secondaryTrans = $('secondaryTransSelect').value;
   setStatus('Ready');
+}
+
+async function fetchFallbackChapter(trans, book, chapter) {
+  const isAr = trans.toLowerCase().includes('ar');
+  const url = isAr ? ENDPOINTS.fallbackGithubAr : ENDPOINTS.fallbackGithubEn;
+  const cacheKey = isAr ? 'raw_ar_svd' : 'raw_en_kjv';
+  let fullBible = Cache.get(cacheKey);
+
+  if (!fullBible) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Fallback HTTP ${res.status}`);
+    fullBible = await res.json();
+    Cache.set(cacheKey, fullBible);
+  }
+
+  const bookData = fullBible[book - 1];
+  const chapterArr = bookData?.chapters?.[chapter - 1];
+  if (!Array.isArray(chapterArr)) return null;
+
+  return {
+    verses: chapterArr.map((text, idx) => ({
+      verse: idx + 1,
+      text: String(text)
+    }))
+  };
 }
 
 async function fetchChapter(trans, book, chapter) {
@@ -249,7 +306,16 @@ async function fetchChapter(trans, book, chapter) {
     Cache.set(key, data);
     return data;
   } catch (err) {
-    console.warn(`getBible failed for ${trans} ${book}:${chapter}`, err);
+    console.warn(`getBible failed for ${trans} ${book}:${chapter}, trying GitHub raw fallback`, err);
+    try {
+      const fallback = await fetchFallbackChapter(trans, book, chapter);
+      if (fallback) {
+        Cache.set(key, fallback);
+        return fallback;
+      }
+    } catch (fbErr) {
+      console.warn('Fallback fetch also failed', fbErr);
+    }
     return null;
   }
 }
@@ -278,17 +344,6 @@ async function loadChapter() {
   }
 }
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-}
-
-function highlightQuery(text, query) {
-  const safe = escapeHtml(text);
-  if (!query || query.trim().length < 2) return safe;
-  const escapedQ = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return safe.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="search-hit">$1</mark>');
-}
-
 function renderColumn(slot, transCode, data) {
   const col = $(slot === 'primary' ? 'primaryColumn' : 'secondaryColumn');
   const titleEl = $(slot === 'primary' ? 'primaryTitle' : 'secondaryTitle');
@@ -305,7 +360,7 @@ function renderColumn(slot, transCode, data) {
     : `${bookMeta ? bookMeta.name : ''} ${state.chapter}`;
 
   if (!data || !Array.isArray(data.verses)) {
-    container.innerHTML = `<div class="empty-state">Unable to load this chapter from getBible v2. Check your connection or try another translation.</div>`;
+    container.innerHTML = `<div class="empty-state">Unable to load this chapter from getBible v2 or fallback. Check your connection or try another translation.</div>`;
     return;
   }
 
@@ -324,6 +379,12 @@ function renderColumn(slot, transCode, data) {
 
   container.querySelectorAll('.verse-item').forEach((el) => {
     el.addEventListener('click', () => selectVerse(Number(el.dataset.verse)));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectVerse(Number(el.dataset.verse));
+      }
+    });
   });
 }
 
@@ -353,14 +414,15 @@ function populateVerseWordsBar(verseNum) {
     bar.innerHTML = '';
     return;
   }
+
   const words = v.text
     .replace(/[^\p{L}\p{N}\s']/gu, '')
     .split(/\s+/)
     .filter(Boolean)
-    .slice(0, 12);
+    .slice(0, 14);
 
   bar.innerHTML = words
-    .map((w) => `<button class="word-chip" title="Search word in Strong's">${escapeHtml(w)}</button>`)
+    .map((w) => `<button class="word-chip" title="Highlight word in chapter">${escapeHtml(w)}</button>`)
     .join('');
 
   bar.querySelectorAll('.word-chip').forEach((chip) => {
@@ -389,7 +451,9 @@ async function lookupStrongs(rawId) {
     if (res.ok) {
       const json = await res.json();
       const entry = Array.isArray(json) ? json[0] : json;
-      const arGloss = STRONGS_AR_GLOSS[id] ? `<p><strong>Arabic Gloss / المعنى العربي:</strong> ${escapeHtml(STRONGS_AR_GLOSS[id])}</p>` : '';
+      const arGloss = STRONGS_AR_GLOSS[id]
+        ? `<p><strong>Arabic Gloss / المعنى العربي:</strong> ${escapeHtml(STRONGS_AR_GLOSS[id])}</p>`
+        : '';
       out.innerHTML = `
         <div class="lex-lemma">${escapeHtml(entry?.word || entry?.lexeme || id)}</div>
         <div class="lex-meta"><strong>${id}</strong> · ${escapeHtml(entry?.transliteration || '')} · ${escapeHtml(entry?.pronunciation || '')}</div>
@@ -410,7 +474,9 @@ async function lookupStrongs(rawId) {
     return;
   }
 
-  const arGloss = STRONGS_AR_GLOSS[id] ? `<p><strong>Arabic Gloss / المعنى العربي:</strong> ${escapeHtml(STRONGS_AR_GLOSS[id])}</p>` : '';
+  const arGloss = STRONGS_AR_GLOSS[id]
+    ? `<p><strong>Arabic Gloss / المعنى العربي:</strong> ${escapeHtml(STRONGS_AR_GLOSS[id])}</p>`
+    : '';
   out.innerHTML = `
     <div class="lex-lemma">${escapeHtml(item.lemma || id)}</div>
     <div class="lex-meta"><strong>${id}</strong> · ${escapeHtml(item.xlit || item.translit || '')} · ${escapeHtml(item.pron || '')}</div>
@@ -424,22 +490,37 @@ async function loadOpenScripturesDict(lang) {
   if (lang === 'hebrew' && state.strongsHebrew) return state.strongsHebrew;
   if (lang === 'greek' && state.strongsGreek) return state.strongsGreek;
 
-  const url = lang === 'hebrew' ? ENDPOINTS.strongsHebrew : ENDPOINTS.strongsGreek;
-  const res = await fetch(url);
-  const text = await res.text();
-  const match = text.match(/=\s*(\{[\s\S]*\})\s*;/);
-  if (!match) return null;
-  const parsed = JSON.parse(match[1]);
-  if (lang === 'hebrew') state.strongsHebrew = parsed;
-  else state.strongsGreek = parsed;
-  return parsed;
+  const cacheKey = `strongs_${lang}`;
+  const cached = Cache.get(cacheKey);
+  if (cached) {
+    if (lang === 'hebrew') state.strongsHebrew = cached;
+    else state.strongsGreek = cached;
+    return cached;
+  }
+
+  try {
+    const url = lang === 'hebrew' ? ENDPOINTS.strongsHebrew : ENDPOINTS.strongsGreek;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const match = text.match(/=\s*(\{[\s\S]*\})\s*;/);
+    if (!match) return null;
+    const parsed = JSON.parse(match[1]);
+    Cache.set(cacheKey, parsed);
+    if (lang === 'hebrew') state.strongsHebrew = parsed;
+    else state.strongsGreek = parsed;
+    return parsed;
+  } catch (err) {
+    console.warn(`OpenScriptures ${lang} load failed`, err);
+    return null;
+  }
 }
 
 // ==========================================================================
 // Interactive Biblical GIS Map (Leaflet + OpenBible.info)
 // ==========================================================================
 function ensureMap() {
-  if (state.map) return;
+  if (state.map || typeof L === 'undefined') return;
   state.map = L.map('biblicalMap').setView([31.7767, 35.2345], 6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
@@ -486,19 +567,25 @@ async function loadGeoData() {
 function updateMapPinsForChapter() {
   if ($('mapTab').hidden) return;
   ensureMap();
+  if (!state.map) return;
+
   setTimeout(() => state.map.invalidateSize(), 150);
 
   state.mapMarkers.forEach((m) => m.remove());
   state.mapMarkers = [];
 
   const listEl = $('mapLocationsList');
-  const chapterText = (state.primaryData?.verses || []).map((v) => v.text).join(' ') +
-    ' ' + (state.secondaryData?.verses || []).map((v) => v.text).join(' ');
+  const chapterText =
+    (state.primaryData?.verses || []).map((v) => v.text).join(' ') +
+    ' ' +
+    (state.secondaryData?.verses || []).map((v) => v.text).join(' ');
 
-  const matched = state.geoPlaces.filter((p) => {
-    if (p.name.length < 4) return false;
-    return chapterText.toLowerCase().includes(p.name.toLowerCase());
-  }).slice(0, 15);
+  const matched = state.geoPlaces
+    .filter((p) => {
+      if (p.name.length < 4) return false;
+      return chapterText.toLowerCase().includes(p.name.toLowerCase());
+    })
+    .slice(0, 15);
 
   if (!matched.length) {
     listEl.innerHTML = `<div class="empty-state">No ancient place names automatically matched in this chapter. Showing Jerusalem reference center.</div>`;
@@ -508,7 +595,8 @@ function updateMapPinsForChapter() {
   const bounds = [];
   listEl.innerHTML = '';
   matched.forEach((p) => {
-    const marker = L.marker([p.lat, p.lon]).addTo(state.map)
+    const marker = L.marker([p.lat, p.lon])
+      .addTo(state.map)
       .bindPopup(`<strong>${escapeHtml(p.name)}</strong><br/>${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`);
     state.mapMarkers.push(marker);
     bounds.push([p.lat, p.lon]);
@@ -523,7 +611,9 @@ function updateMapPinsForChapter() {
     listEl.appendChild(item);
   });
 
-  if (bounds.length) state.map.fitBounds(bounds, { padding: [24, 24], maxZoom: 10 });
+  if (bounds.length) {
+    state.map.fitBounds(bounds, { padding: [24, 24], maxZoom: 10 });
+  }
 }
 
 // ==========================================================================
@@ -531,18 +621,31 @@ function updateMapPinsForChapter() {
 // ==========================================================================
 async function loadCommentariesList() {
   const sel = $('commentarySelect');
+  const cached = Cache.get('commentaries_list');
+  if (cached && cached.length) {
+    state.commentaries = cached;
+    renderCommentaryOptions();
+    return;
+  }
+
   try {
     const res = await fetch(ENDPOINTS.helloAoCommentaries);
     if (!res.ok) throw new Error('HelloAO failed');
     const data = await res.json();
     state.commentaries = data.commentaries || [];
-    sel.innerHTML = state.commentaries
-      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.language || 'en')})</option>`)
-      .join('');
-    sel.innerHTML += `<option value="local_ar_stub">Arabic Public-Domain Slot (التفسير العربي - قابل للربط)</option>`;
+    Cache.set('commentaries_list', state.commentaries);
   } catch {
-    sel.innerHTML = `<option value="local_ar_stub">Arabic Public-Domain Slot (التفسير العربي - قابل للربط)</option>`;
+    state.commentaries = [];
   }
+  renderCommentaryOptions();
+}
+
+function renderCommentaryOptions() {
+  const sel = $('commentarySelect');
+  sel.innerHTML = state.commentaries
+    .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.language || 'en')})</option>`)
+    .join('');
+  sel.innerHTML += `<option value="local_ar_stub">Arabic Public-Domain Slot (التفسير العربي - قابل للربط)</option>`;
 }
 
 async function loadActiveCommentary() {
@@ -558,25 +661,38 @@ async function loadActiveCommentary() {
   const bookMeta = BOOKS.find((b) => b.nr === state.book);
   out.innerHTML = `<p class="empty-state">Loading commentary for ${bookMeta.name} ${state.chapter}...</p>`;
 
+  const cacheKey = `comm_${id}_${bookMeta.abbr}_${state.chapter}`;
+  const cached = Cache.get(cacheKey);
+  if (cached) {
+    renderCommentaryContent(cached);
+    return;
+  }
+
   try {
     const res = await fetch(ENDPOINTS.helloAoChapter(id, bookMeta.abbr, state.chapter));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const content = data?.chapter?.content || [];
-    if (!content.length) {
-      out.innerHTML = `<p class="empty-state">No commentary entries for this chapter.</p>`;
-      return;
-    }
-    out.innerHTML = content
-      .slice(0, 12)
-      .map((item) => {
-        const text = Array.isArray(item.content) ? item.content.join(' ') : String(item.content || '');
-        return `<div class="commentary-note"><strong>v.${item.number || ''}</strong> ${escapeHtml(text)}</div>`;
-      })
-      .join('');
+    Cache.set(cacheKey, content);
+    renderCommentaryContent(content);
   } catch {
     out.innerHTML = `<p class="empty-state">Commentary unavailable for this chapter.</p>`;
   }
+}
+
+function renderCommentaryContent(content) {
+  const out = $('commentaryContent');
+  if (!content.length) {
+    out.innerHTML = `<p class="empty-state">No commentary entries for this chapter.</p>`;
+    return;
+  }
+  out.innerHTML = content
+    .slice(0, 12)
+    .map((item) => {
+      const text = Array.isArray(item.content) ? item.content.join(' ') : String(item.content || '');
+      return `<div class="commentary-note"><strong>v.${escapeHtml(item.number || '')}</strong> ${escapeHtml(text)}</div>`;
+    })
+    .join('');
 }
 
 // ==========================================================================
@@ -809,6 +925,20 @@ function bindEvents() {
     }
   });
 
+  // Touch swipe navigation on presentation stage
+  const stage = $('presentStage');
+  stage.addEventListener('touchstart', (e) => {
+    state.touchStartX = e.changedTouches[0].screenX;
+  }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    const deltaX = e.changedTouches[0].screenX - state.touchStartX;
+    if (Math.abs(deltaX) > 50) {
+      if (deltaX < 0) $('slideNextBtn').click();
+      else $('slidePrevBtn').click();
+    }
+  }, { passive: true });
+
+  // Keyboard navigation
   document.addEventListener('keydown', (e) => {
     if ($('presentationOverlay').hidden) return;
     if (e.key === 'Escape') exitPresentation();
