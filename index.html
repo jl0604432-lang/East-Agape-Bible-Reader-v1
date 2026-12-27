@@ -4,15 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>قارئ الكتاب المقدس الدراسي - مفتوح المصدر</title>
-  <!-- Leaflet CSS للخرائط التفاعلية -->
   <link rel="stylesheet" href="https://unpkg.com" />
-  <!-- خطوط عربية وإنجليزية واضحة -->
   <link href="https://googleapis.com" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="light-theme">
 
-  <!-- الشريط العلوي للتحكم -->
   <header class="toolbar">
     <div class="toolbar-group selectors">
       <select id="translationA" title="الترجمة الأساسية"></select>
@@ -36,9 +33,7 @@
     </div>
   </header>
 
-  <!-- منطقة المحتوى الرئيسية -->
   <main class="main-container">
-    <!-- عمود النصوص الكتابية -->
     <section id="readerContainer" class="reader-grid single-mode">
       <div id="columnA" class="bible-column">
         <div class="column-header" id="headerA">جاري التحميل...</div>
@@ -50,7 +45,6 @@
       </div>
     </section>
 
-    <!-- اللوحة الجانبية للتفسير والقاموس -->
     <aside id="sidePanel" class="side-panel hidden">
       <div class="panel-header">
         <h3 id="sidePanelTitle">التفسير والدراسة</h3>
@@ -60,7 +54,6 @@
     </aside>
   </main>
 
-  <!-- نافذة الخرائط الكتابية التفاعلية -->
   <div id="mapModal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -72,7 +65,6 @@
     </div>
   </div>
 
-  <!-- وضع العرض الكامل (البوربوينت) -->
   <div id="presentationOverlay" class="presentation-overlay hidden">
     <div class="pres-top-bar">
       <div class="pres-controls-custom">
@@ -85,9 +77,7 @@
       <button id="exitPresentationBtn" class="btn-pres btn-danger">✖ خروج (ESC)</button>
     </div>
 
-    <div id="presSlideContent" class="pres-slide-content">
-      <!-- محتوى الشريحة يظهر هنا -->
-    </div>
+    <div id="presSlideContent" class="pres-slide-content"></div>
 
     <div class="pres-nav-bar">
       <button id="presPrevBtn" class="btn-pres-nav">◀ السابق</button>
@@ -96,7 +86,6 @@
     </div>
   </div>
 
-  <!-- Leaflet JS للخرائط -->
   <script src="https://unpkg.com"></script>
   <script src="app.js"></script>
 </body>
