@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مشكاة الكتاب المقدس — قارئ دراسي ومقارن</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans+Hebrew:wght@400;600;700&family=Noto+Serif+Greek:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="light-theme">
+
+  <div class="app-shell">
+    <!-- الشريط العلوي الأنيق -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <div class="brand-text">
+          <span class="brand-title">مشكاة الكتاب المقدس</span>
+          <span class="brand-sub">قراءة • مقارنة • أصول عبرية ويونانية</span>
+        </div>
+      </div>
+
+      <div class="selectors-bar">
+        <div class="select-wrap">
+          <label for="translationA">النص الأساسي</label>
+          <select id="translationA"></select>
+        </div>
+        <div class="select-wrap hidden" id="wrapTransB">
+          <label for="translationB">نص المقارنة</label>
+          <select id="translationB"></select>
+        </div>
+        <div class="select-wrap">
+          <label for="bookSelect">السفر</label>
+          <select id="bookSelect"></select>
+        </div>
+        <div class="select-wrap">
+          <label for="chapterSelect">الإصحاح</label>
+          <select id="chapterSelect"></select>
+        </div>
+      </div>
+
+      <div class="tools-bar">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="بحث في الإصحاح..." />
+        </div>
+        <div class="icon-group">
+          <button id="fontDecreaseBtn" class="icon-btn" title="تصغير الخط">A-</button>
+          <button id="fontIncreaseBtn" class="icon-btn" title="تكبير الخط">A+</button>
+          <button id="themeToggleBtn" class="icon-btn" title="تبديل المظهر">🌙</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- شريط الأوضاع الدراسية -->
+    <nav class="subbar">
+      <div class="mode-pills">
+        <button id="toggleCompareBtn" class="pill-btn">⚖️ مقارنة متوازية</button>
+        <button id="toggleInterlinearBtn" class="pill-btn">🔤 القاموس والأصول</button>
+        <button id="toggleStudyBtn" class="pill-btn">📖 التفاسير والشروحات</button>
+        <button id="openMapBtn" class="pill-btn">🗺️ الأطلس الكتابي</button>
+      </div>
+      <div class="subbar-actions">
+        <span id="statusBadge" class="status-badge">العربية — فان دايك</span>
+        <button id="presentationBtn" class="cta-btn">🖥️ عرض تقديمي</button>
+      </div>
+    </nav>
+
+    <!-- مساحة القراءة واللوحة الجانبية -->
+    <main class="workspace">
+      <section id="readerContainer" class="reader-grid single-mode">
+        <article id="columnA" class="reader-card">
+          <div class="card-head">
+            <div>
+              <h2 id="headerA" class="card-title">جاري التحميل...</h2>
+              <p id="metaA" class="card-meta"></p>
+            </div>
+            <span id="langChipA" class="lang-chip">AR</span>
+          </div>
+          <div class="verses-list" id="versesA"></div>
+        </article>
+
+        <article id="columnB" class="reader-card hidden">
+          <div class="card-head">
+            <div>
+              <h2 id="headerB" class="card-title">نص المقارنة</h2>
+              <p id="metaB" class="card-meta"></p>
+            </div>
+            <span id="langChipB" class="lang-chip">EN</span>
+          </div>
+          <div class="verses-list" id="versesB"></div>
+        </article>
+      </section>
+
+      <aside id="sidePanel" class="drawer hidden">
+        <div class="drawer-head">
+          <h3 id="sidePanelTitle">الدراسة والتحليل اللغوي</h3>
+          <button id="closeSidePanelBtn" class="close-btn" aria-label="إغلاق">✕</button>
+        </div>
+        <div id="sidePanelContent" class="drawer-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- نافذة الخرائط -->
+  <div id="mapModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🗺️ الأطلس الكتابي ومواقع الإصحاح</h3>
+        <button id="closeMapBtn" class="close-btn">✕</button>
+      </div>
+      <div id="mapContainer" class="map-box"></div>
+      <div id="mapLocationsList" class="locations-list"></div>
+    </div>
+  </div>
+
+  <!-- وضع العرض التقديمي -->
+  <div id="presentationOverlay" class="presentation-overlay hidden">
+    <div class="pres-top-bar">
+      <div class="pres-controls-custom">
+        <label>الخلفية <input type="color" id="presBgColor" value="#0b1324"></label>
+        <label>النص <input type="color" id="presTextColor" value="#f8fafc"></label>
+        <button id="presFontDown" class="btn-pres">A-</button>
+        <button id="presFontUp" class="btn-pres">A+</button>
+      </div>
+      <span id="presSlideCounter" class="pres-counter">1 / 1</span>
+      <button id="exitPresentationBtn" class="btn-pres btn-danger">خروج (ESC)</button>
+    </div>
+
+    <div id="presSlideContent" class="pres-slide-content"></div>
+
+    <div class="pres-nav-bar">
+      <button id="presPrevBtn" class="btn-pres-nav">◀ السابق</button>
+      <span class="pres-hint">الأسهم أو المسافة للتنقل • ESC للخروج</span>
+      <button id="presNextBtn" class="btn-pres-nav">التالي ▶</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
