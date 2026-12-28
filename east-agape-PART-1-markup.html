@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>East Agape v13.3 | أغابي الشرق</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;500;600;700&family=Gentium+Plus:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Scheherazade+New:wght@400;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'amiri': ['"Amiri"', 'serif'],
+                        'scheherazade': ['"Scheherazade New"', 'serif'],
+                        'gentium': ['"Gentium Plus"', 'serif'],
+                        'merriweather': ['"Merriweather"', 'serif'],
+                        'inter': ['"Inter"', 'sans-serif'],
+                        'cairo': ['"Cairo"', 'sans-serif'],
+                    },
+                    colors: {
+                        agape: {
+                            500: '#2d7d9a',
+                            600: '#23647d',
+                            700: '#1d5166',
+                            gold: '#c6a052',
+                            'gold-light': '#e8d8b0',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        :root {
+            --bg-main: #ffffff;
+            --bg-surface: #f8fafc;
+            --bg-elevated: #f1f5f9;
+            --bg-header: rgba(255, 255, 255, 0.94);
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --accent: #23647d;
+            --accent-soft: rgba(35, 100, 125, 0.11);
+            --accent-gold: #c6a052;
+            --verse-hover: rgba(45, 125, 154, 0.08);
+            --hl-yellow: rgba(254, 240, 138, 0.72);
+            --hl-green: rgba(187, 247, 208, 0.72);
+        }
+        [data-theme="sepia"] {
+            --bg-main: #f6f1e6;
+            --bg-surface: #ede5d4;
+            --bg-elevated: #e3d8c1;
+            --bg-header: rgba(246, 241, 230, 0.95);
+            --text-primary: #3b2f24;
+            --text-secondary: #766454;
+            --border-color: #dcd1bc;
+            --accent: #1d5166;
+            --accent-soft: rgba(29, 81, 102, 0.11);
+            --accent-gold: #b08b3e;
+            --verse-hover: rgba(176, 139, 62, 0.12);
+            --hl-yellow: rgba(234, 179, 8, 0.28);
+            --hl-green: rgba(34, 197, 94, 0.26);
+        }
+        [data-theme="dark"] {
+            --bg-main: #0f172a;
+            --bg-surface: #1e293b;
+            --bg-elevated: #273549;
+            --bg-header: rgba(15, 23, 42, 0.95);
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+            --accent: #5cb4d4;
+            --accent-soft: rgba(92, 180, 212, 0.15);
+            --accent-gold: #d4b46c;
+            --verse-hover: rgba(92, 180, 212, 0.12);
+            --hl-yellow: rgba(234, 179, 8, 0.28);
+            --hl-green: rgba(34, 197, 94, 0.28);
+        }
+        html { scroll-behavior: smooth; }
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: 'Cairo', 'Inter', sans-serif;
+            transition: background-color 0.2s ease, color 0.2s ease;
+            overflow-x: hidden;
+        }
+        .app-header { background-color: var(--bg-header); border-bottom: 1px solid var(--border-color); backdrop-filter: blur(12px); }
+        .surface-card { background-color: var(--bg-surface); border: 1px solid var(--border-color); }
+        .control-select { background-color: var(--bg-main); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .action-btn { background-color: var(--bg-main); color: var(--text-primary); border: 1px solid var(--border-color); transition: all 0.15s ease; }
+        .action-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--bg-elevated); }
+        .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .verse-item { transition: background-color 0.15s ease, outline-color 0.15s ease; border-radius: 0.75rem; cursor: pointer; padding: 0.5rem 0.7rem; margin-bottom: 0.3rem; }
+        .verse-item:hover { background-color: var(--verse-hover); }
+        .verse-item.selected { outline: 2px solid var(--accent); background-color: var(--verse-hover); }
+        .verse-item.hl-yellow { background-color: var(--hl-yellow); }
+        .verse-item.hl-green { background-color: var(--hl-green); }
+        .verse-num { color: var(--accent-gold); font-family: 'Cairo', 'Inter', sans-serif; font-weight: 700; font-size: 0.72em; vertical-align: super; margin-inline-end: 0.35rem; user-select: none; }
+        .font-reading-amiri { font-family: 'Amiri', 'Gentium Plus', 'Inter', serif; line-height: 2.0; }
+        .lang-badge { display: inline-flex; align-items: center; padding: 0.12rem 0.5rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 700; flex-shrink: 0; }
+        .badge-ar { background-color: rgba(16, 185, 129, 0.15); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.35); }
+        .badge-el { background-color: rgba(59, 130, 246, 0.15); color: #3B82F6; border: 1px solid rgba(59, 130, 246, 0.35); }
+        .badge-en { background-color: rgba(139, 92, 246, 0.15); color: #8B5CF6; border: 1px solid rgba(139, 92, 246, 0.35); }
+        .badge-local { background-color: rgba(245, 158, 11, 0.16); color: #D97706; border: 1px solid rgba(245, 158, 11, 0.38); }
+        .custom-dropdown-panel { background-color: var(--bg-surface); border: 1px solid var(--border-color); box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.25); }
+        .custom-dropdown-item:hover { background-color: var(--bg-elevated); }
+        #verse-action-bar { transition: transform 0.22s ease, opacity 0.2s ease; }
+        #verse-action-bar.hidden-bar { transform: translate(-50%, 140%); opacity: 0; pointer-events: none; }
+        #verse-action-bar.visible-bar { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+        #cursor-ai-popover { background-color: var(--bg-surface); border: 1px solid var(--accent-gold); box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.38); backdrop-filter: blur(12px); }
+        .ai-drag-handle { cursor: grab; user-select: none; touch-action: none; }
+        .ai-drag-handle:active { cursor: grabbing; }
+        .word-chip { background-color: var(--bg-main); border: 1px solid var(--border-color); border-radius: 0.65rem; padding: 0.45rem 0.55rem; text-align: center; cursor: pointer; transition: all 0.14s ease; }
+        .word-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
+        .word-chip.lexicon-hit { border-color: rgba(198, 160, 82, 0.75); }
+        .suggestion-chip { background-color: var(--bg-main); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 9999px; padding: 0.28rem 0.7rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: all 0.14s ease; }
+        .suggestion-chip:hover { border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent); }
+        .pres-theme-midnight { background-image: linear-gradient(135deg, #0a1624 0%, #12293e 55%, #08101c 100%); color: #ffffff; }
+    
+        /* East Agape v13.3 additive compact/responsive enhancements */
+        .app-header { backdrop-filter: blur(14px); }
+        .app-header > div:first-child { min-height: 48px; padding-top: .25rem !important; padding-bottom: .25rem !important; }
+        .app-header > div:nth-child(2) { padding-top: .25rem !important; padding-bottom: .25rem !important; }
+        .app-header .flex.items-center.gap-1.sm\:gap-1\.5.flex-wrap { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: thin; white-space: nowrap; }
+        .app-header button { min-height: 32px; }
+        .app-header .action-btn { padding: .35rem .5rem !important; }
+        .app-header .max-w-7xl.mx-auto.flex.flex-wrap.items-center { flex-wrap: nowrap !important; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; min-height: 40px; }
+        .app-header #primary-custom-dropdown, .app-header #secondary-custom-dropdown { flex: 0 0 auto; }
+        .modal-overlay > .surface-card { width: min(95vw, 72rem); max-width: 95vw; max-height: 90vh; }
+        #atlas-modal .surface-card, #lexicon-modal .surface-card, #settings-modal .surface-card { max-height: 90vh; }
+        #presentation-overlay { overflow: auto; }
+        #presentation-overlay button { touch-action: manipulation; }
+        @media (max-width: 767px) {
+          .app-header > div:first-child { gap: .35rem !important; padding-left: .5rem !important; padding-right: .5rem !important; }
+          .app-header > div:first-child > div:first-child { display: none; }
+          .app-header > div:first-child > div:nth-child(2) { width: 100%; justify-content: flex-start !important; }
+          .app-header .flex.items-center.gap-1.sm\\:gap-1\\.5.flex-wrap { justify-content: flex-start !important; }
+          .app-header .max-w-7xl.mx-auto.flex.flex-wrap.items-center { padding-left: .5rem; padding-right: .5rem; gap: .4rem; }
+          .app-header #primary-custom-dropdown button { min-width: 190px !important; max-width: 220px !important; }
+          #main-reader-container { padding: 1rem .75rem 8rem !important; }
+          #chapter-heading { font-size: 1.8rem !important; }
+          .modal-overlay { padding: .4rem !important; align-items: center; }
+          .modal-overlay > .surface-card { width: 95vw !important; max-width: 95vw !important; max-height: 90dvh !important; }
+          #presentation-overlay { padding: .55rem !important; }
+          #pres-stage { padding: .5rem 0 !important; }
+          #pres-compare-wrap > div { padding: .65rem !important; }
+        }
+        @media (min-width: 768px) and (max-width: 1024px) {
+          .app-header > div:first-child { padding-left: .75rem !important; padding-right: .75rem !important; }
+          .modal-overlay > .surface-card { max-width: 95vw; }
+        }
+        @media (min-width: 1500px) {
+          #pres-stage { max-width: 90vw; margin-inline: auto; }
+          #pres-text, #pres-primary-text, #pres-secondary-text { max-width: 88vw; margin-inline: auto; }
+        }
+        .ea-project-btn { border: 1px solid rgba(198,160,82,.65); background: rgba(198,160,82,.16); color: inherit; }
+        .ea-stage-text { overflow-wrap: anywhere; text-wrap: pretty; }
+        #study-bible-btn.study-active {
+            background: var(--accent) !important;
+            color: #fff !important;
+            border: 2px solid var(--accent-gold) !important;
+            box-shadow:
+                0 0 0 2px color-mix(in srgb, var(--accent-gold) 35%, transparent),
+                0 0 12px var(--accent-gold),
+                0 0 24px color-mix(in srgb, var(--accent) 45%, transparent);
+            transition: all .2s ease;
+        }
+        #reading-grid.study-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; }
+        #reading-grid.study-layout.study-layout-compare { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); }
+        #study-bible-pane .study-note { border:1px solid var(--border-color); border-radius:.85rem; padding:.75rem; background:var(--bg-main); line-height:1.9; }
+        #study-bible-pane .study-note h4 { color:var(--accent-gold); font-weight:700; margin-bottom:.35rem; }
+        #study-bible-pane .study-note p { white-space:pre-wrap; overflow-wrap:anywhere; }
+        @media(max-width:767px){#reading-grid.study-layout{grid-template-columns:minmax(0,1fr)}#study-bible-pane{max-height:65vh;order:2}#primary-scroll-col{order:1}#compare-column{order:3}}
+
+    </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+</head>
+<body data-theme="sepia" class="min-h-screen flex flex-col">
+
+    <input id="jesuit-local-file-input" type="file" accept=".json,application/json" class="hidden" onchange="onJesuitLocalFileSelected(event)">
+    <input id="custom-translation-file-input" type="file" accept=".json,.txt,.csv,application/json,text/plain,text/csv" class="hidden" onchange="onCustomTranslationFilePicked(event)">
+
+    <div class="fixed top-0 left-0 right-0 h-[3px] z-50 pointer-events-none">
+        <div id="reading-progress-fill" class="h-full w-0 transition-[width] duration-150" style="background: linear-gradient(90deg, var(--accent), var(--accent-gold));"></div>
+    </div>
+
+    <header class="app-header sticky top-0 z-40 w-full shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 border-b" style="border-color: var(--border-color);">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-agape-500 to-agape-700 flex items-center justify-center border border-agape-gold/40 shrink-0">
+                    <svg class="w-5 h-5 text-agape-gold-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M7 8h10" /></svg>
+                </div>
+                <div class="hidden sm:flex items-center leading-none gap-2 whitespace-nowrap" style="display:inline-flex;align-items:center;gap:8px;white-space:nowrap;">
+                    <h1 class="font-bold text-[13px] sm:text-[15px] whitespace-nowrap" style="color: var(--accent);">أغابي الشرق</h1>
+                    <span class="font-bold text-[13px] sm:text-[15px] whitespace-nowrap" style="color: var(--accent);">East Agape</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded-full bg-agape-gold/20 text-agape-gold font-bold whitespace-nowrap">v13.3</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-end">
+                <div class="flex items-center rounded-xl border p-0.5" style="background-color: var(--bg-surface); border-color: var(--border-color);">
+                    <button type="button" onclick="setTheme('light')" id="theme-btn-light" class="px-2 py-1 rounded-lg text-[11px] font-bold">☀</button>
+                    <button type="button" onclick="setTheme('sepia')" id="theme-btn-sepia" class="px-2 py-1 rounded-lg text-[11px] font-bold">📜</button>
+                    <button type="button" onclick="setTheme('dark')" id="theme-btn-dark" class="px-2 py-1 rounded-lg text-[11px] font-bold">🌙</button>
+                </div>
+                <button type="button" onclick="openAtlasModal()" class="action-btn px-2.5 py-1.5 rounded-xl text-xs font-bold" style="border-color: var(--accent);">🗺 أطلس الكتاب</button>
+                <button type="button" onclick="openLexiconModal()" class="action-btn px-2.5 py-1.5 rounded-xl text-xs font-bold">قاموس المفردات</button>
+                <button type="button" onclick="openLocalTranslationsModal()" class="action-btn px-2.5 py-1.5 rounded-xl text-xs font-bold" style="border-color: var(--accent-gold);">+ ترجمة محلية</button>
+                <button type="button" id="compare-toggle-btn" onclick="toggleCompareMode()" class="action-btn px-2.5 py-1.5 rounded-xl text-xs font-bold">قراءة متوازية</button>
+                <button type="button" id="study-bible-btn" onclick="toggleStudyBible()" class="action-btn px-2.5 py-1.5 rounded-xl text-xs font-bold" aria-pressed="false">📖 الكتاب المقدس الدراسي</button>
+                <button type="button" onclick="openModal('search-modal')" class="action-btn p-2 rounded-xl" title="بحث">🔍</button>
+                <button type="button" onclick="openModal('bookmarks-modal')" class="action-btn p-2 rounded-xl relative" title="المفضلة">
+                    ★ <span id="bookmarks-badge" class="hidden absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-agape-gold"></span>
+                </button>
+                <button type="button" onclick="openPresentation(currentSelectedVerseIndex ?? 0)" class="action-btn p-2 rounded-xl" title="عرض">⛶</button>
+                <button type="button" onclick="openSecondScreenPresenter()" class="action-btn ea-project-btn p-2 rounded-xl" title="عرض على الشاشة الثانية" aria-label="عرض على الشاشة الثانية">🖥</button>
+                <button type="button" onclick="openModal('settings-modal')" class="action-btn p-2 rounded-xl" title="الإعدادات">⚙</button>
+            </div>
+        </div>
+
+        <div class="w-full px-3 sm:px-6 py-2" style="background-color: var(--bg-surface);">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-2">
+                <div class="relative" id="primary-custom-dropdown">
+                    <div class="control-select rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-2 min-w-[180px] max-w-[330px]" aria-label="الترجمة الأساسية الثابتة: فاندايك">
+                        <span id="primary-dropdown-label" class="truncate">فاندايك</span>
+                        <span id="primary-dropdown-badge" class="lang-badge badge-ar">عربي</span>
+                    </div>
+                </div>
+
+                <select id="book-select" onchange="onBookSelectChange(this.value)" class="control-select rounded-xl px-2.5 py-1.5 text-xs font-bold min-w-[165px]"></select>
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="navigateChapter(-1)" class="action-btn px-2 py-1.5 rounded-xl text-xs font-bold">‹</button>
+                    <select id="chapter-select" onchange="onChapterSelectChange(this.value)" class="control-select rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                    <button type="button" onclick="navigateChapter(1)" class="action-btn px-2 py-1.5 rounded-xl text-xs font-bold">›</button>
+                </div>
+                <select id="verse-select" onchange="onVerseSelectChange(this.value)" class="control-select rounded-xl px-2.5 py-1.5 text-xs font-bold"><option value="">الآية</option></select>
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="setFontSize(state.fontSize - 2)" class="action-btn px-2 py-1.5 rounded-xl text-xs font-bold">A-</button>
+                    <button type="button" onclick="setFontSize(state.fontSize + 2)" class="action-btn px-2 py-1.5 rounded-xl text-xs font-bold">A+</button>
+                </div>
+                <span id="connection-status-pill" class="mr-auto text-[11px] font-bold px-2.5 py-1 rounded-full hidden sm:inline-block" style="background-color: var(--accent-soft); color: var(--accent);">جاهز</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-reader-container" class="flex-1 w-full max-w-[750px] mx-auto px-4 sm:px-8 py-6 sm:py-9 pb-36">
+        <div class="text-center mb-6">
+            <span id="testament-badge" class="inline-block text-[11px] font-bold px-3 py-0.5 rounded-full mb-2 border" style="color: var(--accent-gold); border-color: var(--accent-gold);">العهد القديم</span>
+            <h2 id="chapter-heading" class="text-3xl sm:text-4xl font-bold font-amiri mb-1" style="color: var(--accent);">سفر التكوين</h2>
+            <p id="chapter-subheading" class="text-sm font-medium" style="color: var(--text-secondary);">الإصحاح 1</p>
+            <div id="quick-chapter-strip" class="mt-4 flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1.5 px-1"></div>
+        </div>
+
+        <div id="reading-grid" class="grid grid-cols-1 gap-6">
+            <section id="primary-scroll-col" class="w-full">
+                <div id="primary-col-header" class="hidden mb-4 pb-2 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+                    <span class="font-bold text-sm" style="color: var(--accent);">القسم الأيمن: <span id="primary-ver-label"></span></span>
+                    <span id="primary-source-label" class="text-[11px] opacity-70"></span>
+                </div>
+                <div id="primary-loading" class="hidden py-12 flex flex-col items-center justify-center gap-3">
+                    <div class="w-9 h-9 rounded-full border-4 border-t-transparent animate-spin" style="border-color: var(--accent); border-top-color: transparent;"></div>
+                    <p class="text-sm font-bold" style="color: var(--text-secondary);">جارٍ تحميل النص...</p>
+                </div>
+                <div id="primary-error" class="hidden my-4 p-6 rounded-2xl border text-center space-y-3" style="background-color: var(--bg-surface); border-color: var(--border-color);">
+                    <p id="primary-error-msg" class="text-sm font-bold text-rose-500">تعذّر جلب نص الإصحاح الآن.</p>
+                    <p id="primary-error-detail" class="text-[11px] font-mono opacity-75 break-words" dir="ltr"></p>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <button type="button" onclick="loadChapter(true)" class="px-4 py-2 rounded-xl text-xs font-bold text-white" style="background-color: var(--accent);">إعادة المحاولة</button>
+                        <button type="button" onclick="openLocalTranslationsModal()" class="action-btn px-4 py-2 rounded-xl text-xs font-bold" style="border-color: var(--accent-gold);">تحميل ملف ترجمة محلياً</button>
+                        <button type="button" onclick="onPrimaryTranslationChange('SVD')" class="action-btn px-4 py-2 rounded-xl text-xs font-bold">العودة إلى SVD</button>
+                    </div>
+                </div>
+                <article id="verses-container" dir="rtl" class="font-reading-amiri select-text" style="font-size: 22px; line-height: 2.0;"></article>
+            </section>
+
+            <section id="compare-column" class="hidden w-full border-t md:border-t-0 md:border-r pt-6 md:pt-0 md:pr-6" style="border-color: var(--border-color);">
+                <div class="mb-4 pb-2 border-b flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-color);">
+                    <div class="relative" id="secondary-custom-dropdown">
+                        <button type="button" onclick="toggleCustomDropdown('secondary')" class="control-select rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-2 min-w-[200px] justify-between" style="border-color: var(--accent-gold);">
+                            <span id="secondary-dropdown-label" class="truncate">ترجمة المقارنة</span>
+                            <span id="secondary-dropdown-badge" class="lang-badge badge-en">EN</span>
+                            <span class="text-[10px] opacity-65">▾</span>
+                        </button>
+                        <div id="secondary-dropdown-panel" class="hidden custom-dropdown-panel absolute top-full mt-1.5 right-0 w-[320px] max-h-[380px] rounded-2xl z-50 flex flex-col overflow-hidden">
+                            <div class="p-2.5 border-b" style="border-color: var(--border-color);">
+                                <input id="secondary-dropdown-search" type="text" oninput="filterCustomDropdown('secondary', this.value)" placeholder="ابحث عن ترجمة مقارنة..." class="w-full px-3 py-1.5 rounded-xl text-xs outline-none border" style="background-color: var(--bg-main); border-color: var(--border-color);">
+                            </div>
+                            <div id="secondary-dropdown-list" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="onSecondaryTranslationChange('SVD')" class="action-btn px-2 py-1 rounded-lg text-[11px] font-bold">فانديك</button>
+                        <button type="button" onclick="onSecondaryTranslationChange('AR_SIMPLE')" class="action-btn px-2 py-1 rounded-lg text-[11px] font-bold">مبسطة</button>
+                        <button type="button" onclick="onSecondaryTranslationChange('ESV')" class="action-btn px-2 py-1 rounded-lg text-[11px] font-bold">EN</button>
+                        <button type="button" onclick="onSecondaryTranslationChange(currentBook >= 40 && currentBook <= 66 ? 'SBLGNT' : 'LXX')" class="action-btn px-2 py-1 rounded-lg text-[11px] font-bold">يوناني</button>
+                    </div>
+                </div>
+                <div id="secondary-loading" class="hidden py-10 flex flex-col items-center justify-center gap-2">
+                    <div class="w-8 h-8 rounded-full border-4 border-t-transparent animate-spin" style="border-color: var(--accent-gold); border-top-color: transparent;"></div>
+                </div>
+                <div id="secondary-error" class="hidden my-3 p-5 rounded-2xl border text-center space-y-2" style="background-color: var(--bg-surface); border-color: var(--border-color);">
+                    <p class="text-xs font-bold text-rose-500">تعذّر تحميل ترجمة المقارنة.</p>
+                    <p id="secondary-error-detail" class="text-[11px] font-mono opacity-75 break-words" dir="ltr"></p>
+                </div>
+                <article id="compare-verses-container" dir="rtl" class="font-reading-amiri select-text" style="font-size: 22px; line-height: 2.0;"></article>
+            </section>
+            <aside id="study-bible-pane" class="hidden w-full rounded-2xl border p-3 sm:p-4" style="border-color:var(--border-color);background:var(--bg-surface);max-height:78vh;overflow:auto;direction:rtl;">
+                <div class="sticky top-0 z-10 pb-3 mb-3 border-b space-y-2" style="background:var(--bg-surface);border-color:var(--border-color);">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <strong style="color:var(--accent)">📖 الكتاب المقدس الدراسي</strong>
+                        <label class="flex items-center gap-2 text-xs font-bold">
+                            <span id="study-language-label">ترجمة للعربية (AR)</span>
+                            <input id="study-language-toggle" type="checkbox" checked onchange="setStudyArabic(this.checked)" aria-label="التبديل بين العربية والإنجليزية">
+                        </label>
+                    </div>
+                    <select id="study-commentator" class="control-select rounded-xl px-3 py-2 text-xs font-bold w-full" onchange="changeStudyCommentator(this.value)">
+                        <option value="matthew-henry">Matthew Henry</option>
+                        <option value="adam-clarke">Adam Clarke</option>
+                        <option value="john-gill">John Gill</option>
+                        <option value="jamieson-fausset-brown">Jamieson-Fausset-Brown</option>
+                    </select>
+                    <div id="study-chapter-label" class="text-xs opacity-70"></div>
+                </div>
+                <div id="study-status" class="text-xs opacity-70 py-2">جارٍ تحميل الشرح...</div>
+                <div id="study-commentary-content" class="space-y-3 translate" lang="en"></div>
+            </aside>
+        </div>
+
+        <div class="mt-8 pt-6 border-t flex items-center justify-between gap-4" style="border-color: var(--border-color);">
+            <button type="button" id="prev-chapter-btn" onclick="navigateChapter(-1)" class="action-btn px-4 sm:px-6 py-2.5 rounded-xl font-semibold text-sm">الإصحاح السابق</button>
+            <span id="chapter-progress-label" class="text-xs font-bold px-3.5 py-1.5 rounded-full" style="background-color: var(--accent-soft); color: var(--accent);">إصحاح 1 من 50</span>
+            <button type="button" id="next-chapter-btn" onclick="navigateChapter(1)" class="action-btn px-4 sm:px-6 py-2.5 rounded-xl font-semibold text-sm">الإصحاح التالي</button>
+        </div>
+    </main>
+
+    <!-- Floating Word-by-Word Popover -->
+    <aside id="cursor-ai-popover" class="hidden fixed z-[70] w-[92vw] max-w-xl rounded-2xl p-4 space-y-3">
+        <div id="ai-popover-drag-handle" class="ai-drag-handle flex items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-color);">
+            <div class="flex items-center gap-2">
+                <span class="text-xs opacity-65">⠿</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background-color: var(--accent-soft); color: var(--accent);">كلمة بكلمة</span>
+                <span id="ai-popover-ref" class="text-xs font-bold" style="color: var(--accent-gold);"></span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <select id="greek-voice-select" onchange="onGreekVoiceChange(this.value)" title="صوت اليونانية" class="control-select rounded-lg px-1.5 py-1 text-[10px] font-bold max-w-[130px]">
+                    <option value="">صوت يوناني تلقائي</option>
+                </select>
+                <button type="button" onclick="openLexiconModal()" class="action-btn px-2 py-1 rounded-lg text-[11px] font-bold">قاموس المفردات</button>
+                <button type="button" onclick="speakCurrentAiVerse()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white" style="background-color: var(--accent);">🔊 قراءة</button>
+                <button type="button" onclick="stopSpeech()" class="action-btn px-2 py-1 rounded-lg text-[11px] font-bold">⏹</button>
+                <button type="button" onclick="closeAiPopover()" class="p-1 rounded-lg opacity-70 hover:opacity-100">✕</button>
+            </div>
+        </div>
+        <p id="ai-popover-verse-text" class="text-sm font-amiri leading-relaxed opacity-95"></p>
+        <div class="flex items-center justify-between text-[11px] opacity-75">
+            <span id="ai-word-dict-status">ترجمة مباشرة إلى العربية • انقر لسماع لفظ الكلمة:</span>
+        </div>
+        <div id="ai-word-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto pr-0.5"></div>
+    </aside>
+
+    <!-- Bible Lexicon Modal (v13.3 Smart & Safe) -->
+    <div id="lexicon-modal" class="modal-overlay hidden fixed inset-0 z-[80] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="surface-card w-full max-w-4xl max-h-[88vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b flex items-center justify-between gap-3" style="border-color: var(--border-color);">
+                <div>
+                    <h3 class="text-lg font-bold" style="color: var(--accent);">قاموس مفردات الكتاب المقدس الذكي</h3>
+                    <p id="lexicon-source-status" class="text-[11px] opacity-75">بحث آمن وفوري في العربية واليونانية والعبرية ورموز سترونغ + اللفظ الصوتي</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="extractChapterKeywordsToLexicon()" class="action-btn px-3 py-1.5 rounded-xl text-xs font-bold">مفردات الإصحاح</button>
+                    <button type="button" onclick="closeModal('lexicon-modal')" class="p-1.5 rounded-lg">✕</button>
+                </div>
+            </div>
+            <div class="p-4 border-b space-y-2.5" style="border-color: var(--border-color);">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <button type="button" data-lex-lang="all" onclick="setLexiconLang('all')" class="lex-tab px-3 py-1.5 rounded-xl text-xs font-bold text-white" style="background-color: var(--accent);">الكل</button>
+                        <button type="button" data-lex-lang="ar" onclick="setLexiconLang('ar')" class="lex-tab action-btn px-3 py-1.5 rounded-xl text-xs font-bold">عربي</button>
+                        <button type="button" data-lex-lang="el" onclick="setLexiconLang('el')" class="lex-tab action-btn px-3 py-1.5 rounded-xl text-xs font-bold">يوناني</button>
+                        <button type="button" data-lex-lang="he" onclick="setLexiconLang('he')" class="lex-tab action-btn px-3 py-1.5 rounded-xl text-xs font-bold">عبري</button>
+                    </div>
+                    <button type="button" onclick="fetchOpenLexiconForQuery(document.getElementById('lexicon-search-input')?.value || '', true)" class="action-btn px-3 py-1.5 rounded-xl text-xs font-bold">بحث ذكي في المصادر المفتوحة</button>
+                </div>
+                <input id="lexicon-search-input" type="text" autocomplete="off" oninput="onLexiconSearchInput(this.value)" placeholder="ابحث بمفردة أو لفظ أو رمز سترونغ (محبة، G26، H2617، ἀγάπη، חֶסֶד)..." class="w-full px-3.5 py-2 rounded-xl text-xs border outline-none" style="background-color: var(--bg-main); border-color: var(--border-color);">
+                <div id="lexicon-suggestions" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="lexicon-results" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Local Translations Modal -->
+    <div id="local-translations-modal" class="modal-overlay hidden fixed inset-0 z-[85] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="surface-card w-full max-w-2xl max-h-[88vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+                <div>
+                    <h3 class="text-lg font-bold" style="color: var(--accent);">إدارة وتحميل الترجمات المحلية</h3>
+                    <p class="text-[11px] opacity-75">أضف ترجمات إضافية من جهازك (JSON أو TXT/CSV) وتُحفظ تلقائياً</p>
+                </div>
+                <button type="button" onclick="closeModal('local-translations-modal')" class="p-1.5 rounded-lg">✕</button>
+            </div>
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input id="custom-ver-code" type="text" placeholder="الرمز (مثال: AR_SIMPLE)" class="control-select rounded-xl px-3 py-2 text-xs font-bold uppercase">
+                    <input id="custom-ver-label" type="text" placeholder="اسم الترجمة (مثال: العربية المبسطة)" class="control-select rounded-xl px-3 py-2 text-xs font-bold">
+                    <select id="custom-ver-dir" class="control-select rounded-xl px-3 py-2 text-xs font-bold">
+                        <option value="rtl">من اليمين لليسار (RTL)</option>
+                        <option value="ltr">من اليسار لليمين (LTR)</option>
+                    </select>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="document.getElementById('custom-translation-file-input').click()" class="px-4 py-2 rounded-xl text-xs font-bold text-white" style="background-color: var(--accent);">اختيار ملف ترجمة (JSON / TXT / CSV)</button>
+                    <button type="button" onclick="triggerJesuitLocalPicker()" class="action-btn px-3.5 py-2 rounded-xl text-xs font-bold">تحميل jesuit_perfect.json</button>
+                </div>
+                <div id="local-translations-list" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Verse Action Bar -->
+    <div id="verse-action-bar" class="hidden-bar fixed bottom-5 left-1/2 z-40 w-[94%] max-w-lg rounded-2xl shadow-xl border p-2.5 flex items-center justify-between gap-2" style="background-color: var(--bg-surface); border-color: var(--border-color);">
+        <span id="selected-verse-ref" class="text-xs font-bold px-2" style="color: var(--accent);">التكوين 1: 1</span>
+        <div class="flex items-center gap-1.5">
+            <button type="button" onclick="openAiPopoverForSelected()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-white" style="background-color: var(--accent-gold);">كلمة بكلمة</button>
+            <button type="button" onclick="setHighlight('yellow')" class="w-6 h-6 rounded-full bg-yellow-300 border border-black/20"></button>
+            <button type="button" onclick="setHighlight('green')" class="w-6 h-6 rounded-full bg-green-300 border border-black/20"></button>
+            <button type="button" onclick="toggleBookmark()" id="bookmark-action-btn" class="action-btn px-2.5 py-1.5 rounded-xl text-xs font-bold">★</button>
+            <button type="button" onclick="copySelectedVerse()" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold" style="background-color: var(--accent);">نسخ</button>
+            <button type="button" onclick="clearVerseSelection()" class="p-1.5 rounded-xl opacity-60">✕</button>
+        </div>
+    </div>
+
+    <!-- Search Modal -->
+    <div id="search-modal" class="modal-overlay hidden fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 pt-16">
+        <div class="surface-card w-full max-w-2xl max-h-[80vh] rounded-2xl flex flex-col overflow-hidden">
+            <div class="p-4 border-b flex items-center gap-3" style="border-color: var(--border-color);">
+                <input id="search-input" type="text" oninput="performLocalSearch(this.value)" placeholder="ابحث في الإصحاح الحالي..." class="flex-1 bg-transparent outline-none text-base">
+                <button type="button" onclick="closeModal('search-modal')">✕</button>
+            </div>
+            <div id="search-stats" class="px-4 py-2 text-xs opacity-70"></div>
+            <div id="search-results" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- Bookmarks Modal -->
+    <div id="bookmarks-modal" class="modal-overlay hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-2xl max-h-[82vh] rounded-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+                <h3 class="text-lg font-bold" style="color: var(--accent);">المفضلة</h3>
+                <button type="button" onclick="closeModal('bookmarks-modal')">✕</button>
+            </div>
+            <div id="saved-list-container" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-md rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+                <h3 class="text-lg font-bold" style="color: var(--accent);">الإعدادات</h3>
+                <button type="button" onclick="closeModal('settings-modal')">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold">إظهار التشكيل</span>
+                    <button type="button" onclick="toggleTashkeel()" class="action-btn px-3 py-1.5 rounded-xl text-xs font-bold"><span id="tashkeel-status-label">مفعل</span></button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold">إظهار الأسفار القانونية الثانية (73 سفراً)</span>
+                    <button type="button" onclick="toggleDeuterocanon()" class="action-btn px-3 py-1.5 rounded-xl text-xs font-bold"><span id="deutero-status-label">مفعل</span></button>
+                </div>
+                <button type="button" onclick="closeModal('settings-modal'); openLocalTranslationsModal();" class="action-btn w-full py-2.5 rounded-xl text-xs font-bold" style="border-color: var(--accent-gold);">إدارة الترجمات المحلية</button>
+                <button type="button" onclick="downloadOfflineReader()" class="w-full py-2.5 rounded-xl text-xs font-bold text-white" style="background-color: var(--accent);">تحميل القارئ للعمل دون إنترنت (v13.3 HTML)</button>
+                <button type="button" onclick="clearBibleCache()" class="action-btn w-full py-2.5 rounded-xl text-xs font-bold">مسح الكاش المؤقت (مع الإبقاء على الترجمات المحلية)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Presentation Overlay -->
+    <div id="presentation-overlay" class="hidden fixed inset-0 z-[100] pres-theme-midnight flex flex-col justify-between p-3 sm:p-5 gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span id="pres-ref" class="font-bold text-xs sm:text-sm text-amber-300 ml-1"></span>
+                <select id="pres-book-select" onchange="onPresBookChange(this.value)" title="السفر" class="rounded-lg px-2 py-1 text-xs font-bold bg-white/10 text-white border border-white/20 outline-none"></select>
+                <div class="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/15">
+                    <button type="button" onclick="stepPresChapter(-1)" title="الإصحاح السابق" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold">‹</button>
+                    <select id="pres-chapter-select" onchange="onPresChapterChange(this.value)" title="الإصحاح" class="rounded px-1.5 py-0.5 text-xs font-bold bg-transparent text-white outline-none"></select>
+                    <button type="button" onclick="stepPresChapter(1)" title="الإصحاح التالي" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold">›</button>
+                </div>
+                <div class="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/15">
+                    <button type="button" onclick="stepPresentation(-1)" title="الآية السابقة" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold">‹</button>
+                    <select id="pres-verse-select" onchange="onPresVerseChange(this.value)" title="رقم الآية" class="rounded px-1.5 py-0.5 text-xs font-bold bg-transparent text-white outline-none"></select>
+                    <button type="button" onclick="stepPresentation(1)" title="الآية التالية" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold">›</button>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="togglePresLabels()" id="pres-labels-toggle-btn" title="إظهار/إخفاء اسم الترجمة" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold opacity-85">الاسم: ظاهر</button>
+                <button type="button" onclick="adjustPresFontSize(-4)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">A-</button>
+                <span id="pres-font-label" class="text-[11px] font-mono px-1 opacity-80">46px</span>
+                <button type="button" onclick="adjustPresFontSize(4)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">A+</button>
+                <button type="button" onclick="openSecondScreenPresenter()" class="px-3 py-1 rounded-lg ea-project-btn text-xs font-bold" title="عرض على الشاشة الثانية">🖥️ الشاشة الثانية</button>
+                <button type="button" onclick="closePresentation()" class="px-3 py-1 rounded-lg bg-rose-500/35 hover:bg-rose-500/50 text-xs font-bold mr-1">إغلاق</button>
+            </div>
+        </div>
+        <div id="pres-stage" class="flex-1 overflow-y-auto flex flex-col items-center justify-center text-center px-2 sm:px-5 py-2 gap-3">
+            <div id="pres-single-wrap" class="w-full max-w-6xl">
+                <p id="pres-text" class="font-amiri leading-[1.85]" style="font-size: 46px;"></p>
+            </div>
+            <div id="pres-compare-wrap" class="hidden w-full max-w-6xl flex flex-col gap-3">
+                <div class="rounded-2xl border border-amber-300/20 bg-white/5 px-4 py-3 sm:px-6 sm:py-4">
+                    <div id="pres-primary-label" class="text-[10px] font-semibold tracking-wide text-amber-300/75 mb-1"></div>
+                    <p id="pres-primary-text" class="font-amiri leading-[1.8]" style="font-size: 42px;"></p>
+                </div>
+                <div class="rounded-2xl border border-sky-300/20 bg-white/5 px-4 py-3 sm:px-6 sm:py-4">
+                    <div id="pres-secondary-label" class="text-[10px] font-semibold tracking-wide text-sky-300/75 mb-1"></div>
+                    <p id="pres-secondary-text" class="font-amiri leading-[1.8]" style="font-size: 42px;"></p>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-white/10">
+            <button type="button" onclick="stepPresentation(-1)" class="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">الآية السابقة</button>
+            <span id="pres-counter" class="text-xs font-mono opacity-85">1 / 1</span>
+            <button type="button" onclick="stepPresentation(1)" class="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">الآية التالية</button>
+        </div>
+    </div>
+
+    <!-- Biblical Atlas Modal -->
+    <div id="atlas-modal" class="modal-overlay hidden fixed inset-0 z-[85] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="surface-card w-full max-w-5xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b flex items-center justify-between gap-2" style="border-color: var(--border-color);">
+                <div>
+                    <h3 class="text-lg font-bold" style="color: var(--accent);">🗺 أطلس الكتاب المقدس مفتوح المصدر (v13.3)</h3>
+                    <p class="text-[11px] opacity-75">خرائط مفتوحة المصدر + رحلة أبرام (إبراهيم) + رحلات بولس والخروج + OpenBible / Wikimedia Maps</p>
+                </div>
+                <button type="button" onclick="closeModal('atlas-modal')" class="p-1.5 rounded-lg">✕</button>
+            </div>
+            <div class="p-4 border-b flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-color);">
+                <div class="flex flex-wrap items-center gap-2" id="atlas-region-tabs"></div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <select id="atlas-route-filter" onchange="setAtlasRouteFilter(this.value)" class="control-select rounded-xl px-2.5 py-1 text-xs font-bold">
+                        <option value="all">كل المسارات البحثية</option>
+                        <option value="abram_path">رحلة أبرام (إبراهيم)</option>
+                        <option value="exodus_path">مسار الخروج وسيناء</option>
+                        <option value="paul_1_path">رحلة بولس الأولى</option>
+                        <option value="paul_2_path">رحلة بولس الثانية</option>
+                        <option value="none">إخفاء المسارات</option>
+                    </select>
+                    <span class="opacity-70 font-bold">طبقة الخريطة:</span>
+                    <select id="atlas-layer-select" onchange="setAtlasTileLayer(this.value)" class="control-select rounded-xl px-2.5 py-1 text-xs font-bold">
+                        <option value="osm">OpenStreetMap (مفتوح المصدر)</option>
+                        <option value="carto">CartoDB Voyager</option>
+                        <option value="esri">Esri World Street</option>
+                        <option value="esri_topo">Esri Topo / تضاريس</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-5 gap-5">
+                <div class="lg:col-span-3 space-y-3">
+                    <div id="atlas-canvas-wrap" class="relative rounded-2xl border overflow-hidden h-[360px]" style="background-color: var(--bg-main); border-color: var(--border-color);">
+                        <div id="atlas-leaflet-map" class="w-full h-full z-10"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span id="atlas-selected-site" class="font-bold" style="color: var(--accent-gold);">اختر موقعاً على الخريطة</span>
+                        <div class="flex items-center gap-2">
+                            <a id="atlas-openbible-link" href="https://www.openbible.info/geo/" target="_blank" rel="noopener noreferrer" class="action-btn px-3 py-1.5 rounded-xl font-bold">OpenBible Geo ↗</a>
+                            <a id="atlas-wikimedia-link" href="https://commons.wikimedia.org/wiki/Category:Historical_maps_of_the_Levant" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl font-bold text-white" style="background-color: var(--accent);">خرائط ويكيميديا ↗</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-2 space-y-3">
+                    <div id="atlas-site-details" class="p-4 rounded-2xl border space-y-2" style="background-color: var(--bg-main); border-color: var(--border-color);"></div>
+                    <div class="text-xs font-bold opacity-75">مواقع مرتبطة بالإصحاح أو المنطقة:</div>
+                    <div id="atlas-sites-list" class="space-y-2 max-h-[260px] overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-full text-xs font-bold text-white shadow-lg opacity-0 pointer-events-none transition-opacity duration-200" style="background-color: var(--accent);"></div>
+    <script id="embedded-local-translations-data" type="application/json">{}</script>
+
